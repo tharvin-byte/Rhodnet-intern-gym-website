@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: 'fitclub.spec.ts',
+  testMatch: /.*\.spec\.ts/,
   timeout: 45000,
   expect: {
     timeout: 8000,

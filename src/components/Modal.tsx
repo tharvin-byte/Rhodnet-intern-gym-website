@@ -33,7 +33,7 @@ export const Modal: React.FC<ModalProps> = ({
       <AnimatePresence>
         {isOpen && (
           <DialogContent
-            className={`bg-[#121217] border border-white/15 rounded-3xl shadow-2xl shadow-black p-0 overflow-hidden ${maxWidth}`}
+            className={`bg-[#121217] border border-white/15 rounded-3xl shadow-2xl shadow-black p-0 gap-0 overflow-hidden ${maxWidth}`}
             aria-labelledby="modal-title"
             onInteractOutside={onClose}
           >
@@ -47,12 +47,12 @@ export const Modal: React.FC<ModalProps> = ({
               <DialogHeader className="px-6 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-white/10 flex-shrink-0">
                 <DialogTitle
                   id="modal-title"
-                  className="text-xl sm:text-2xl font-black uppercase text-white tracking-tight pr-8"
+                  className="text-xl sm:text-2xl font-black uppercase text-white tracking-tight pr-12"
                 >
                   {title}
                 </DialogTitle>
                 {subtitle && (
-                  <DialogDescription className="text-xs sm:text-sm text-zinc-400 mt-1">
+                  <DialogDescription className="text-xs sm:text-sm text-zinc-400 mt-1 max-w-2xl pr-8">
                     {subtitle}
                   </DialogDescription>
                 )}

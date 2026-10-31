@@ -8,9 +8,14 @@ import { useReducedMotion } from '../hooks/useReducedMotion';
 interface MembershipPlansProps {
   onViewPlan: (plan: PlanItem) => void;
   onComparePlans: () => void;
+  onJoinFitClub?: (planInterest?: string) => void;
 }
 
-export const MembershipPlans: React.FC<MembershipPlansProps> = ({ onViewPlan, onComparePlans }) => {
+export const MembershipPlans: React.FC<MembershipPlansProps> = ({
+  onViewPlan,
+  onComparePlans,
+  onJoinFitClub,
+}) => {
   const prefersReducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<'membership' | 'specialized'>('membership');
 
@@ -210,17 +215,28 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({ onViewPlan, on
               })}
             </div>
 
-            {/* Compare Membership Plans Link */}
-            <div className="text-center pt-2">
+            {/* Compare Membership Plans & Join FitClub CTA */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+              <motion.button
+                whileHover={prefersReducedMotion ? {} : { scale: 1.03 }}
+                whileTap={prefersReducedMotion ? {} : { scale: 0.97 }}
+                onClick={() => onJoinFitClub?.('Elite Athletic All-Access')}
+                className="inline-flex items-center gap-2 text-xs uppercase tracking-wider font-extrabold bg-[#f97316] hover:bg-[#ea580c] text-black px-6 py-3 rounded-full transition-all duration-200 cursor-pointer shadow-lg shadow-[#f97316]/25"
+                aria-label="Join FitClub as a member"
+              >
+                <span>Join FitClub / Get Started</span>
+                <ArrowRight className="w-4 h-4" />
+              </motion.button>
+
               <motion.button
                 whileHover={prefersReducedMotion ? {} : { scale: 1.03 }}
                 whileTap={prefersReducedMotion ? {} : { scale: 0.97 }}
                 onClick={onComparePlans}
-                className="group inline-flex items-center gap-2 text-sm sm:text-base font-bold uppercase tracking-wider text-[#f97316] hover:text-[#fb923c] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316] rounded-lg px-4 py-2 bg-white/[0.02] hover:bg-white/5 border border-transparent hover:border-[#f97316]/30"
+                className="group inline-flex items-center gap-2 text-xs sm:text-sm font-bold uppercase tracking-wider text-zinc-300 hover:text-white transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316] rounded-full px-5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10"
                 aria-label="Compare all membership plans side-by-side"
               >
                 <span>Compare Membership Plans</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
               </motion.button>
             </div>
           </motion.div>

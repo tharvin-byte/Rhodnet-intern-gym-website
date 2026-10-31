@@ -962,3 +962,42 @@ export const COMPARISON_MATRIX = [
   { feature: 'Nutrition & Macro Guidance', basic: '—', premium: 'Starter Blueprint', elite: 'Full Metabolic Protocol' },
   { feature: 'Guest Passes', basic: '1 / Quarter', premium: '2 / Month', elite: 'Unlimited' },
 ];
+
+export const SPECIALIZED_COMPARISON_MATRIX = [
+  {
+    feature: 'Target Athlete Focus',
+    prenatal: "Expecting & postpartum mothers",
+    calisthenics: "Bodyweight & gymnastic athletes",
+    aging: "Adults 50+ & longevity seekers",
+    competition: "Powerlifters, HYROX & physique competitors",
+  },
+  {
+    feature: 'Medical / Safety Clearance',
+    prenatal: "OB-GYN safe protocol & diastasis screen",
+    calisthenics: "Tendon & wrist conditioning protocol",
+    aging: "Joint integrity & fall prevention review",
+    competition: "Biomechanical peak load stress test",
+  },
+  {
+    feature: 'Dedicated Coaching & Programming',
+    prenatal: "Trimester progressive programming",
+    calisthenics: "Strict progression trees (levers, handstands)",
+    aging: "Bone density & joint-sparing loads",
+    competition: "Periodized peaking & mock meet audits",
+  },
+  {
+    feature: 'Specialized Facility Access',
+    prenatal: "Low-impact recovery & core studio",
+    calisthenics: "Olympic ring rigs & calisthenics bays",
+    aging: "Biomechanical air-resistance suites",
+    competition: "Calibrated Eleiko platforms & posing bay",
+  },
+  {
+    feature: 'Nutrition & Metabolic Support',
+    prenatal: "Maternal micronutrient blueprint",
+    calisthenics: "Strength-to-bodyweight optimization",
+    aging: "Protein synthesis & muscle preservation",
+    competition: "Weigh-in carb-loading & peaking plans",
+  },
+];
+
