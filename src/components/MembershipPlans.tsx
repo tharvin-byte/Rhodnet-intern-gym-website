@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, ArrowRight, Sparkles, AlertCircle, Dumbbell, Shield, HeartPulse, Award } from 'lucide-react';
+import { Check, ArrowRight, Sparkles, AlertCircle, Dumbbell, Shield, HeartPulse, Award, Bot, MessageSquare } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PLANS_DATA, SPECIALIZED_PLANS_DATA } from '../data/gymData';
 import type { PlanItem } from '../types';
@@ -9,12 +9,14 @@ interface MembershipPlansProps {
   onViewPlan: (plan: PlanItem) => void;
   onComparePlans: () => void;
   onJoinFitClub?: (planInterest?: string) => void;
+  onOpenChatbot?: () => void;
 }
 
 export const MembershipPlans: React.FC<MembershipPlansProps> = ({
   onViewPlan,
   onComparePlans,
   onJoinFitClub,
+  onOpenChatbot,
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<'membership' | 'specialized'>('membership');
@@ -58,6 +60,33 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
             Flexible memberships and certified specialist coaching programs for every life stage.
           </p>
         </motion.div>
+
+        {/* Chatbot Advisor Callout */}
+        <div className="mb-8 max-w-2xl mx-auto flex items-center justify-between p-3.5 rounded-2xl bg-zinc-900/80 border border-[#f97316]/25 shadow-lg">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-[#f97316]/20 border border-[#f97316]/30 flex items-center justify-center text-[#f97316] shrink-0">
+              <Bot className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-xs font-bold text-white block">
+                Not sure which plan matches your routine?
+              </span>
+              <span className="text-[11px] text-zinc-400">
+                Ask our Plan Advisor chatbot on the bottom-left for instant advice, plan comparisons, and trial visit bookings.
+              </span>
+            </div>
+          </div>
+          {onOpenChatbot && (
+            <button
+              type="button"
+              onClick={onOpenChatbot}
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-black bg-[#f97316] hover:bg-[#ea580c] px-3.5 py-1.5 rounded-xl transition-all cursor-pointer shrink-0 shadow-md shadow-[#f97316]/20 ml-2"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Ask AI</span>
+            </button>
+          )}
+        </div>
 
         {/* Athletic Pill Tab Switcher */}
         <div className="flex justify-center mb-12">

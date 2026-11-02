@@ -65,6 +65,8 @@ import { ComparePlansModal } from './components/ComparePlansModal';
 import { VideoModal } from './components/VideoModal';
 import { TransformationsModal } from './components/TransformationsModal';
 import { LegalModal } from './components/LegalModal';
+import { PlanChatbot } from './components/PlanChatbot';
+import { PLANS_DATA, SPECIALIZED_PLANS_DATA } from './data/gymData';
 
 const SECTIONS: NavSection[] = ['home', 'transformations', 'experience', 'plans'];
 
@@ -154,6 +156,7 @@ export const App: React.FC = () => {
   // Modal states for public site
   const [selectedPlan, setSelectedPlan] = useState<PlanItem | null>(null);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
+  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
   const [selectedMedia, setSelectedMedia] = useState<ExperienceItem | null>(null);
   const [isTransformationsModalOpen, setIsTransformationsModalOpen] = useState(false);
   const [legalModalType, setLegalModalType] = useState<'privacy' | 'terms' | null>(null);
@@ -951,6 +954,7 @@ export const App: React.FC = () => {
             <MembershipPlans
               onViewPlan={(plan) => setSelectedPlan(plan)}
               onComparePlans={() => setIsCompareModalOpen(true)}
+              onOpenChatbot={() => setIsChatbotOpen(true)}
               onJoinFitClub={(planName) => {
                 setRegisteredPlanInterest(planName || 'Elite Athletic All-Access');
                 navigateTo('/register');
@@ -960,6 +964,31 @@ export const App: React.FC = () => {
             {/* 7. Contact / Ready to Start CTA */}
             <ContactCTA />
           </main>
+
+          {/* Floating Plan Advisor Chatbot at the Left */}
+          <PlanChatbot
+            activeSection={activeSection}
+            isOpenControlled={isChatbotOpen}
+            onToggleControlled={setIsChatbotOpen}
+            onViewPlanByName={(planName) => {
+              const allPlans = [...PLANS_DATA, ...SPECIALIZED_PLANS_DATA];
+              const match = allPlans.find(
+                p => p.name.toLowerCase().includes(planName.toLowerCase()) || 
+                     planName.toLowerCase().includes(p.name.toLowerCase())
+              );
+              if (match) {
+                setSelectedPlan(match);
+              } else {
+                setIsCompareModalOpen(true);
+              }
+            }}
+            onComparePlans={() => setIsCompareModalOpen(true)}
+            onJoinFitClub={(planName) => {
+              setRegisteredPlanInterest(planName || 'Elite Athletic All-Access');
+              navigateTo('/register');
+            }}
+            onOpenContact={scrollToContact}
+          />
 
           {/* 8. Footer */}
           <Footer
