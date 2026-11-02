@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Menu, X, ArrowUpRight, User } from 'lucide-react';
+import { Menu, X, ArrowUpRight, LogIn } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { NavSection } from '../types';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -17,7 +17,6 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigate,
   onOpenContact,
   onOpenLogin,
-  isLoggedIn = false,
 }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -104,17 +103,17 @@ export const Header: React.FC<HeaderProps> = ({
             })}
           </nav>
 
-          {/* Header Action Buttons (Member Login + Contact CTA, not primary tabs) */}
+          {/* Header Action Buttons (Central Login + Contact CTA, not primary tabs) */}
           <div className="hidden md:flex items-center gap-2.5">
             <motion.button
               whileTap={{ scale: 0.96 }}
               whileHover={{ scale: 1.02 }}
               onClick={onOpenLogin}
-              className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-extrabold text-zinc-300 hover:text-white hover:bg-white/10 px-3.5 py-2 rounded-full border border-white/10 transition-all duration-200 cursor-pointer"
-              aria-label={isLoggedIn ? 'Go to Member Portal' : 'Member Login'}
+              className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-extrabold text-zinc-300 hover:text-white hover:bg-white/10 px-4 py-2 rounded-full border border-white/10 transition-all duration-200 cursor-pointer"
+              aria-label="LOGIN"
             >
-              <User className="w-3.5 h-3.5 text-[#f97316]" />
-              <span>{isLoggedIn ? 'Member Portal' : 'Member Login'}</span>
+              <LogIn className="w-3.5 h-3.5 text-[#f97316]" />
+              <span>LOGIN</span>
             </motion.button>
 
             <motion.button
@@ -184,8 +183,8 @@ export const Header: React.FC<HeaderProps> = ({
                   }}
                   className="w-full text-center py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold rounded-xl text-xs uppercase tracking-wider transition-colors cursor-pointer border border-white/10 flex items-center justify-center gap-2"
                 >
-                  <User className="w-3.5 h-3.5 text-[#f97316]" />
-                  <span>{isLoggedIn ? 'Enter Member Portal' : 'Member Login'}</span>
+                  <LogIn className="w-3.5 h-3.5 text-[#f97316]" />
+                  <span>LOGIN</span>
                 </a>
                 <button
                   onClick={() => {

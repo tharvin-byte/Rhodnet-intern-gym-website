@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Lock, Mail, CheckCircle2, AlertCircle, Sparkles, ArrowRight } from 'lucide-react';
+import { ArrowLeft, Lock, Mail, CheckCircle2, AlertCircle, Sparkles, ArrowRight, UserCheck, Eye, EyeOff } from 'lucide-react';
 import { motion } from 'motion/react';
 import { authService, DEMO_CLIENT } from '../../services/authService';
 
@@ -8,6 +8,8 @@ interface LoginPageProps {
   onNavigateRegister: () => void;
   onNavigateForgotPassword: () => void;
   onBackToHome: () => void;
+  onBackToRoles?: () => void;
+  onSwitchToTrainerLogin?: () => void;
   returnUrl?: string;
 }
 
@@ -16,10 +18,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onNavigateRegister,
   onNavigateForgotPassword,
   onBackToHome,
+  onBackToRoles,
+  onSwitchToTrainerLogin,
   returnUrl,
 }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -29,7 +35,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setIsLoading(true);
 
     try {
-      await authService.login(email, password);
+      // Enforce CLIENT role authentication
+      await authService.login(email, password, 'CLIENT');
       onSuccess();
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -49,7 +56,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setIsLoading(true);
 
     try {
-      await authService.login(DEMO_CLIENT.email, 'Password123!');
+      await authService.login(DEMO_CLIENT.email, 'Password123!', 'CLIENT');
       onSuccess();
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -70,13 +77,24 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
       {/* Top Header Bar */}
       <header className="relative z-10 max-w-5xl mx-auto w-full flex items-center justify-between py-2">
-        <button
-          onClick={onBackToHome}
-          className="inline-flex items-center gap-2 text-xs uppercase tracking-wider font-extrabold text-zinc-400 hover:text-white transition-colors cursor-pointer px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to FitClub</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {onBackToRoles && (
+            <button
+              onClick={onBackToRoles}
+              className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-extrabold text-zinc-400 hover:text-white transition-colors cursor-pointer px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Change Role</span>
+            </button>
+          )}
+          <button
+            onClick={onBackToHome}
+            className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 sm:hidden" />
+            <span>Back to FitClub</span>
+          </button>
+        </div>
 
         <div className="flex items-center gap-2 select-none">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#f97316] via-[#ea580c] to-amber-600 flex items-center justify-center text-black font-black text-base shadow-md shadow-[#f97316]/25">
@@ -87,7 +105,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </span>
         </div>
 
-        <div className="w-24" /> {/* Spacer for balance */}
+        <div className="flex items-center justify-end shrink-0">
+          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 whitespace-nowrap shadow-sm">
+            Member Portal
+          </span>
+        </div>
       </header>
 
       {/* Form Container */}
@@ -96,19 +118,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35 }}
-          className="bg-[#121217] rounded-3xl p-7 sm:p-9 border border-white/10 shadow-2xl shadow-black/80"
+          className="bg-[#121217] rounded-3xl p-7 sm:p-9 border border-white/10 shadow-2xl shadow-black/80 relative overflow-hidden"
         >
+          {/* Top accent bar */}
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-orange-600 via-[#f97316] to-amber-500" />
+
           {/* Card Header */}
-          <div className="text-center mb-8">
+          <div className="text-center mb-6">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f97316]/15 border border-[#f97316]/30 text-[#f97316] text-[11px] font-black uppercase tracking-wider mb-3">
               <Lock className="w-3 h-3" />
-              <span>Client Portal Access</span>
+              <span>FitClub Member Access</span>
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white mb-2">
+            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white mb-2 font-teko">
               Member Sign In
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400">
-              Access your training schedule, daily workouts, and active membership.
+              Access your workouts, membership status, progress metrics, and bookings.
             </p>
             {returnUrl && (
               <div className="mt-2 text-[11px] text-[#f97316] bg-[#f97316]/10 py-1 px-2.5 rounded-lg border border-[#f97316]/20 inline-block">
@@ -118,27 +143,32 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
 
           {/* Quick Demo Login Preset Banner */}
-          <div className="mb-6 p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-[#18181f] border border-[#f97316]/30 shadow-inner">
-            <div className="flex items-center justify-between mb-2">
+          <div className="mb-6 p-4 rounded-2xl bg-gradient-to-br from-zinc-900 to-[#18181f] border border-[#f97316]/30 shadow-inner space-y-3">
+            <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-zinc-200 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[#f97316]" />
-                Demo Member Profile
+                Fast Member Testing
               </span>
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                 Ready to Test
               </span>
             </div>
-            <p className="text-[11px] text-zinc-400 mb-3">
-              Experience the full client portal with verified member <strong>Alex Morgan</strong> (Elite Tier).
-            </p>
+
             <button
               type="button"
               onClick={handleDemoLogin}
               disabled={isLoading}
-              className="w-full py-2.5 px-3 rounded-xl bg-[#f97316] hover:bg-[#ea580c] active:scale-[0.98] text-black font-black text-xs uppercase tracking-wider transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-[#f97316]/20 disabled:opacity-50"
+              className="w-full py-2.5 px-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 active:scale-[0.98] text-left transition-all duration-150 flex items-center justify-between cursor-pointer group disabled:opacity-50"
             >
-              <span>1-Click Demo Login</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <div>
+                <span className="text-[11px] font-black uppercase tracking-wider text-white group-hover:text-[#f97316] transition-colors flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-[#f97316]" /> 1-Click Demo Login
+                </span>
+                <span className="text-[10px] text-zinc-400 block">
+                  Alex Morgan (Elite Member · FC-84920)
+                </span>
+              </div>
+              <ArrowRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white group-hover:translate-x-1 transition-all" />
             </button>
           </div>
 
@@ -159,7 +189,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               className="mb-5 p-3.5 rounded-xl bg-red-950/60 border border-red-500/40 text-red-300 text-xs flex items-start gap-2.5"
             >
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-              <div className="leading-relaxed">{errorMessage}</div>
+              <div className="leading-relaxed flex-1">
+                {errorMessage}
+                {errorMessage.includes('Trainer Portal') && onSwitchToTrainerLogin && (
+                  <div className="mt-1.5">
+                    <button
+                      type="button"
+                      onClick={onSwitchToTrainerLogin}
+                      className="text-[#f97316] font-bold underline hover:text-white transition-colors"
+                    >
+                      Switch to Trainer Login →
+                    </button>
+                  </div>
+                )}
+              </div>
             </motion.div>
           )}
 
@@ -177,7 +220,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
+                  placeholder="alex.morgan@fitclub.com"
                   className="w-full pl-10 pr-4 py-3 bg-zinc-950/80 border border-white/10 focus:border-[#f97316] focus:ring-1 focus:ring-[#f97316] rounded-xl text-sm text-white placeholder-zinc-600 outline-none transition-colors"
                 />
               </div>
@@ -200,23 +243,44 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-4 py-3 bg-zinc-950/80 border border-white/10 focus:border-[#f97316] focus:ring-1 focus:ring-[#f97316] rounded-xl text-sm text-white placeholder-zinc-600 outline-none transition-colors"
+                  className="w-full pl-10 pr-10 py-3 bg-zinc-950/80 border border-white/10 focus:border-[#f97316] focus:ring-1 focus:ring-[#f97316] rounded-xl text-sm text-white placeholder-zinc-600 outline-none transition-colors"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
+            </div>
+
+            {/* Remember Me Option */}
+            <div className="flex items-center justify-between text-xs pt-1">
+              <label className="flex items-center gap-2 text-zinc-400 select-none cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-white/20 bg-black text-[#f97316] focus:ring-0"
+                />
+                <span>Remember this terminal</span>
+              </label>
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 mt-2 rounded-xl bg-white/10 hover:bg-[#f97316] text-white hover:text-black font-black text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 border border-white/15 hover:border-transparent"
+              className="w-full py-3.5 mt-2 rounded-xl bg-white/10 hover:bg-[#f97316] text-white hover:text-black font-black text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 border border-white/15 hover:border-transparent shadow-lg"
             >
               {isLoading ? (
-                <span>Authenticating...</span>
+                <span>Authenticating Member...</span>
               ) : (
                 <>
                   <span>Sign In to Member Portal</span>

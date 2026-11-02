@@ -75,7 +75,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
 
   // Primary navigation: exactly 4 items in this order
   const primaryNavItems = [
-    { id: 'home' as PortalTab, label: 'Home', icon: Home, path: '/portal/client/home' },
+    { id: 'home' as PortalTab, label: 'Home', icon: Home, path: '/portal/client/dashboard' },
     { id: 'fitness' as PortalTab, label: 'My Fitness', icon: Dumbbell, path: '/portal/client/fitness' },
     { id: 'schedule' as PortalTab, label: 'Schedule & Activity', icon: Calendar, path: '/portal/client/schedule' },
     { id: 'membership' as PortalTab, label: 'Membership', icon: CreditCard, path: '/portal/client/membership' },
@@ -165,16 +165,24 @@ export const PortalShell: React.FC<PortalShellProps> = ({
         {/* Desktop Member Status Card */}
         <div className="p-4 border-t border-white/5">
           <div className="flex items-center gap-3 p-3 rounded-2xl bg-zinc-900/80 border border-white/5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#f97316] to-[#ea580c] text-black font-black flex items-center justify-center text-xs shadow-md">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#f97316] to-[#ea580c] text-black font-black flex items-center justify-center text-xs shadow-md shrink-0">
               {currentUser.name.charAt(0)}
             </div>
             <div className="flex-1 min-w-0">
               <span className="block text-xs font-black text-white truncate">{currentUser.name}</span>
-              <span className="block text-[10px] text-zinc-400 font-mono truncate">{currentUser.memberNumber}</span>
+              <span className="block text-[10px] text-zinc-400 font-mono truncate flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="Active Member" />
+                {currentUser.memberNumber}
+              </span>
             </div>
-            <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-              Active
-            </span>
+            <button
+              onClick={handleLogout}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </aside>

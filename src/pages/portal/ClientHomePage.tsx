@@ -12,11 +12,19 @@ import {
   Flame,
   ShieldCheck,
   ChevronRight,
+  ClipboardCheck,
+  HeartPulse,
+  Activity,
+  X,
+  Send,
+  Check,
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import type { User } from '../../types/auth';
-import type { Workout, Booking, MembershipRecord } from '../../types/portal';
+import type { Workout, Booking, MembershipRecord, ServiceRequest } from '../../types/portal';
 import { portalDataService } from '../../services/portalDataService';
 import type { PortalTab } from '../../components/portal/PortalShell';
+import { toast } from 'sonner';
 
 interface ClientHomePageProps {
   currentUser: User;
@@ -33,12 +41,52 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
   const [nextBooking, setNextBooking] = useState<Booking | null>(null);
   const [membership, setMembership] = useState<MembershipRecord | null>(null);
 
-  useEffect(() => {
+  // Weekly Health Checkup state
+  const [pendingCheckup, setPendingCheckup] = useState<ServiceRequest | null>(null);
+  const [isCheckupModalOpen, setIsCheckupModalOpen] = useState(false);
+  const [submittedCheckupSuccess, setSubmittedCheckupSuccess] = useState(false);
+
+  // Checkup form fields
+  const [chkWeight, setChkWeight] = useState('178.2');
+  const [chkEnergy, setChkEnergy] = useState('8.5');
+  const [chkSleep, setChkSleep] = useState('Optimal (7.5 - 8 hrs rest)');
+  const [chkSoreness, setChkSoreness] = useState<'No' | 'Yes'>('No');
+  const [chkSorenessDetails, setChkSorenessDetails] = useState('');
+  const [chkAdherence, setChkAdherence] = useState('100% Completed All Prescribed Workouts');
+  const [chkNotes, setChkNotes] = useState('');
+
+  const refreshData = () => {
     setWorkout(portalDataService.getTodayWorkout());
     const bookings = portalDataService.getBookings().filter(b => b.status === 'Confirmed');
     setNextBooking(bookings[0] || null);
     setMembership(portalDataService.getMembership());
-  }, []);
+    const pending = portalDataService.getPendingWeeklyCheckupForClient(currentUser.id);
+    setPendingCheckup(pending);
+  };
+
+  useEffect(() => {
+    refreshData();
+  }, [currentUser]);
+
+  const handleSubmitWeeklyCheckup = (e: React.FormEvent) => {
+    e.preventDefault();
+    portalDataService.submitWeeklyHealthCheckup({
+      clientId: currentUser.id || 'usr-client-01',
+      clientName: currentUser.name || 'Alex Morgan',
+      memberNumber: currentUser.memberNumber || 'FC-84920',
+      currentWeight: chkWeight,
+      energyLevel: chkEnergy,
+      sleepQuality: chkSleep,
+      sorenessStatus: chkSoreness,
+      sorenessDetails: chkSorenessDetails,
+      workoutAdherence: chkAdherence,
+      athleteNotes: chkNotes,
+    });
+    setSubmittedCheckupSuccess(true);
+    setIsCheckupModalOpen(false);
+    refreshData();
+    toast.success('Weekly Health Checkup submitted to Coach Marcus Vance!');
+  };
 
   const firstName = currentUser.name.split(' ')[0] || 'Athlete';
   const todayDateString = new Date().toLocaleDateString('en-US', {
@@ -69,6 +117,53 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
         <div className="flex items-center gap-2 text-xs text-zinc-400 bg-white/5 px-3.5 py-2 rounded-xl border border-white/10 shrink-0">
           <Calendar className="w-3.5 h-3.5 text-[#f97316]" />
           <span className="font-medium text-white">{todayDateString}</span>
+        </div>
+      </div>
+
+      {/* =========================================================================
+          WEEKLY HEALTH CHECKUP ACTION BANNER (Trainer Dispatched / Weekly Routine)
+         ========================================================================= */}
+      <div className="rounded-3xl p-5 sm:p-6 bg-gradient-to-r from-[#1b1714] via-[#14141c] to-[#121217] border border-[#f97316]/35 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5 relative overflow-hidden">
+        <div className="flex items-start gap-4 z-10">
+          <div className="w-12 h-12 rounded-2xl bg-[#f97316]/15 border border-[#f97316]/30 flex items-center justify-center text-[#f97316] shrink-0 mt-0.5 shadow-md">
+            <ClipboardCheck className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="text-[10px] font-black uppercase tracking-widest text-[#f97316] bg-[#f97316]/20 px-2.5 py-0.5 rounded-full border border-[#f97316]/30">
+                Weekly Health Checkup
+              </span>
+              <span className="text-xs text-zinc-400">
+                Conducted weekly by Coach Marcus Vance
+              </span>
+              {pendingCheckup && (
+                <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
+                  Form Requested by Coach
+                </span>
+              )}
+            </div>
+            <h3 className="text-lg font-bold text-white">
+              {submittedCheckupSuccess
+                ? 'Weekly Health Checkup Submitted'
+                : 'Weekly Athlete Health & Recovery Checkup'}
+            </h3>
+            <p className="text-xs text-zinc-300 mt-1 max-w-xl leading-relaxed">
+              {submittedCheckupSuccess
+                ? 'Your weekly health checkup has been recorded and delivered to Coach Marcus Vance. He will review your metrics and adjust your workouts accordingly.'
+                : 'Coach Marcus Vance conducts weekly checkups to monitor your weight trend, energy, sleep, and recovery before programming next week\'s training load.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 shrink-0 z-10">
+          <button
+            type="button"
+            onClick={() => setIsCheckupModalOpen(true)}
+            className="w-full sm:w-auto py-2.5 px-5 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-black font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#f97316]/20"
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            <span>{submittedCheckupSuccess ? 'Update Submitted Checkup' : 'Fill Health Checkup Form'}</span>
+          </button>
         </div>
       </div>
 
@@ -523,6 +618,205 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
           </button>
         </div>
       </div>
+
+      {/* =========================================================================
+          WEEKLY HEALTH CHECKUP FORM MODAL (Client Side Interactive Form)
+         ========================================================================= */}
+      <AnimatePresence>
+        {isCheckupModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-[#121217] border border-white/15 rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl relative my-8"
+            >
+              {/* Modal Header */}
+              <div className="flex items-start justify-between gap-4 pb-5 border-b border-white/10 mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-[#f97316]/10 border border-[#f97316]/30 flex items-center justify-center text-[#f97316] shrink-0">
+                    <HeartPulse className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#f97316]">
+                      FitClub Athlete Health Telemetry
+                    </span>
+                    <h3 className="text-xl font-bold text-white">
+                      Weekly Health Checkup Form
+                    </h3>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      Athlete: {currentUser.name} • Assigned Coach: Coach Marcus Vance
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsCheckupModalOpen(false)}
+                  className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Form Content */}
+              <form onSubmit={handleSubmitWeeklyCheckup} className="space-y-5">
+                {/* 1. Body Weight & Energy Level */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                      Current Body Weight (lbs) <span className="text-[#f97316]">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step="0.1"
+                        required
+                        value={chkWeight}
+                        onChange={(e) => setChkWeight(e.target.value)}
+                        placeholder="e.g. 178.2"
+                        className="w-full bg-[#181822] border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#f97316]"
+                      />
+                      <span className="absolute right-3.5 top-2.5 text-xs font-semibold text-zinc-400">
+                        lbs
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                      Energy & Training Readiness (1-10) <span className="text-[#f97316]">*</span>
+                    </label>
+                    <select
+                      value={chkEnergy}
+                      onChange={(e) => setChkEnergy(e.target.value)}
+                      className="w-full bg-[#181822] border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#f97316]"
+                    >
+                      <option value="10">10 / 10 — Peak Vitality & Strong Recovery</option>
+                      <option value="9">9 / 10 — High Energy, Fully Primed</option>
+                      <option value="8.5">8.5 / 10 — Great Readiness</option>
+                      <option value="8">8 / 10 — Good Energy, Consistent</option>
+                      <option value="7">7 / 10 — Moderate Energy</option>
+                      <option value="6">6 / 10 — Mild Fatigue</option>
+                      <option value="5">5 / 10 — Low Energy, Sleep Deprived</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* 2. Sleep & Rest Quality */}
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Sleep Duration & Recovery Quality <span className="text-[#f97316]">*</span>
+                  </label>
+                  <select
+                    value={chkSleep}
+                    onChange={(e) => setChkSleep(e.target.value)}
+                    className="w-full bg-[#181822] border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#f97316]"
+                  >
+                    <option value="Optimal (8+ hrs, deep rest)">Optimal (8+ hrs, deep restorative sleep)</option>
+                    <option value="Optimal (7.5 - 8 hrs rest)">Optimal (7.5 - 8 hrs rest)</option>
+                    <option value="Adequate (6.5 - 7 hrs)">Adequate (6.5 - 7 hrs, mild morning lethargy)</option>
+                    <option value="Disrupted (5 - 6 hrs)">Disrupted (5 - 6 hrs, poor recovery)</option>
+                    <option value="Severe Lack (< 5 hrs)">Severe Lack (&lt; 5 hrs sleep)</option>
+                  </select>
+                </div>
+
+                {/* 3. Soreness & Joint Pain */}
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Any Acute Muscle Soreness or Joint Pain? <span className="text-[#f97316]">*</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-3 mb-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setChkSoreness('No')}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                        chkSoreness === 'No'
+                          ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400'
+                          : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>No Soreness / Feeling Fresh</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChkSoreness('Yes')}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
+                        chkSoreness === 'Yes'
+                          ? 'bg-[#f97316]/10 border-[#f97316]/40 text-[#f97316]'
+                          : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      <Activity className="w-3.5 h-3.5" />
+                      <span>Yes, Soreness / Tightness</span>
+                    </button>
+                  </div>
+
+                  {chkSoreness === 'Yes' && (
+                    <input
+                      type="text"
+                      value={chkSorenessDetails}
+                      onChange={(e) => setChkSorenessDetails(e.target.value)}
+                      placeholder="e.g. Mild right shoulder tightness on bench press, glute soreness..."
+                      className="w-full bg-[#181822] border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#f97316]"
+                    />
+                  )}
+                </div>
+
+                {/* 4. Workout Adherence */}
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Weekly Training Adherence <span className="text-[#f97316]">*</span>
+                  </label>
+                  <select
+                    value={chkAdherence}
+                    onChange={(e) => setChkAdherence(e.target.value)}
+                    className="w-full bg-[#181822] border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#f97316]"
+                  >
+                    <option value="100% Completed All Prescribed Workouts">100% — Executed all scheduled workouts &amp; sets</option>
+                    <option value="Completed 3 of 4 Sessions">75% — Completed 3 of 4 sessions</option>
+                    <option value="Completed 2 of 4 Sessions">50% — Missed 2 sessions due to schedule</option>
+                    <option value="Modified Workouts for Deload">Active Deload — Modified volume/load</option>
+                  </select>
+                </div>
+
+                {/* 5. Athlete Comments / Questions for Coach */}
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Comments, Nutrition Feedback or Notes for Coach Marcus
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={chkNotes}
+                    onChange={(e) => setChkNotes(e.target.value)}
+                    placeholder="e.g. Felt strong on deadlifts today. Increased hydration to 3L daily. Ready to increase bench weight."
+                    className="w-full bg-[#181822] border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#f97316] resize-none"
+                  />
+                </div>
+
+                {/* Modal Footer Actions */}
+                <div className="pt-3 border-t border-white/10 flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsCheckupModalOpen(false)}
+                    className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="py-2.5 px-5 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-black font-black text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-lg shadow-[#f97316]/20"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Submit Checkup to Coach</span>
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

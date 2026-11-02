@@ -20,7 +20,7 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Compare FitClub Membership Plans"
+      title="Compare FitClub Plans & Programs"
       subtitle="Side-by-side feature matrix across standard memberships and specialized coaching programs"
       maxWidth="w-[96vw] max-w-6xl xl:max-w-7xl"
     >
@@ -72,13 +72,13 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
            ========================================================================= */}
         {matrixCategory === 'membership' && (
           <div className="space-y-4 animate-fadeIn">
-            {/* Table Responsive Wrapper with Min-Width to Guarantee Zero Overlap */}
-            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0e0e12] shadow-xl">
-              <table className="w-full min-w-[760px] text-left border-collapse" role="table">
-                <thead>
-                  <tr className="border-b border-white/10 bg-zinc-900/90 text-xs uppercase tracking-wider">
-                    {/* Column 1: Feature Header */}
-                    <th scope="col" className="p-4 sm:p-5 w-[280px] font-black text-zinc-400">
+            {/* Table Responsive Wrapper with Sticky Header, Sticky Footer, and Sticky First Column */}
+            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0e0e12] shadow-2xl max-h-[64vh] overflow-y-auto relative">
+              <table className="w-full min-w-[780px] text-left border-collapse" role="table">
+                <thead className="sticky top-0 z-30 bg-[#16161e] border-b border-white/10 text-xs uppercase tracking-wider shadow-md">
+                  <tr>
+                    {/* Column 1: Feature Header (Sticky Top-Left) */}
+                    <th scope="col" className="p-4 sm:p-5 w-[260px] font-black text-zinc-300 sticky left-0 z-40 bg-[#16161e] border-r border-white/10 shadow-[4px_0_12px_rgba(0,0,0,0.4)]">
                       Feature / Inclusions
                     </th>
 
@@ -123,8 +123,8 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                       key={idx}
                       className="hover:bg-white/[0.025] transition-colors even:bg-white/[0.01]"
                     >
-                      {/* Feature Label */}
-                      <td className="p-4 sm:p-5 font-bold text-white text-xs sm:text-sm align-middle">
+                      {/* Feature Label (Sticky Left) */}
+                      <td className="p-4 sm:p-5 font-bold text-white text-xs sm:text-sm align-middle sticky left-0 z-20 bg-[#0e0e12] border-r border-white/10 shadow-[4px_0_10px_rgba(0,0,0,0.3)]">
                         {row.feature}
                       </td>
 
@@ -169,11 +169,11 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                   ))}
                 </tbody>
 
-                {/* Table Footer with Column-Aligned Action Buttons */}
-                <tfoot>
-                  <tr className="border-t border-white/10 bg-zinc-950/80">
-                    <td className="p-4 sm:p-5 text-xs text-zinc-500 font-mono align-middle">
-                      Select plan to confirm tier update
+                {/* Table Footer with Pinned Sticky Buttons */}
+                <tfoot className="sticky bottom-0 z-30 bg-[#101017] border-t border-white/15 shadow-[0_-6px_20px_rgba(0,0,0,0.7)]">
+                  <tr>
+                    <td className="p-4 sm:p-5 text-xs text-zinc-400 font-mono align-middle sticky left-0 z-40 bg-[#101017] border-r border-white/10 shadow-[4px_0_10px_rgba(0,0,0,0.4)]">
+                      Select plan to confirm tier
                     </td>
 
                     <td className="p-4 sm:p-5 text-center align-middle">
@@ -189,7 +189,7 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                       </button>
                     </td>
 
-                    <td className="p-4 sm:p-5 text-center align-middle bg-[#f97316]/[0.03] border-x border-[#f97316]/20">
+                    <td className="p-4 sm:p-5 text-center align-middle bg-[#f97316]/[0.05] border-x border-[#f97316]/25">
                       <button
                         type="button"
                         onClick={() => {
@@ -230,18 +230,18 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
            ========================================================================= */}
         {matrixCategory === 'specialized' && (
           <div className="space-y-4 animate-fadeIn">
-            {/* Table Responsive Wrapper with Min-Width so All 5 Columns Breathe Freely */}
-            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0e0e12] shadow-xl">
+            {/* Table Responsive Wrapper with Sticky Header, Sticky Footer, and Sticky First Column */}
+            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0e0e12] shadow-2xl max-h-[64vh] overflow-y-auto relative">
               <table className="w-full min-w-[980px] text-left border-collapse" role="table">
-                <thead>
-                  <tr className="border-b border-white/10 bg-zinc-900/90 text-xs uppercase tracking-wider">
-                    {/* Column 1: Dimension Focus */}
-                    <th scope="col" className="p-4 sm:p-5 w-[240px] font-black text-zinc-400">
+                <thead className="sticky top-0 z-30 bg-[#16161e] border-b border-white/10 text-xs uppercase tracking-wider shadow-md">
+                  <tr>
+                    {/* Column 1: Dimension Focus (Sticky Top-Left) */}
+                    <th scope="col" className="p-4 sm:p-5 w-[230px] font-black text-zinc-300 sticky left-0 z-40 bg-[#16161e] border-r border-white/10 shadow-[4px_0_12px_rgba(0,0,0,0.4)]">
                       Program Focus
                     </th>
 
                     {/* Column 2: Prenatal & Postnatal */}
-                    <th scope="col" className="p-4 sm:p-5 text-center w-[200px]">
+                    <th scope="col" className="p-4 sm:p-5 text-center w-[190px]">
                       <div className="flex flex-col items-center">
                         <div className="w-8 h-8 rounded-lg bg-[#f97316]/10 text-[#f97316] flex items-center justify-center mb-1.5 border border-[#f97316]/20">
                           <HeartPulse className="w-4 h-4" />
@@ -256,7 +256,7 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                     </th>
 
                     {/* Column 3: Calisthenics */}
-                    <th scope="col" className="p-4 sm:p-5 text-center w-[200px]">
+                    <th scope="col" className="p-4 sm:p-5 text-center w-[190px]">
                       <div className="flex flex-col items-center">
                         <div className="w-8 h-8 rounded-lg bg-white/5 text-[#f97316] flex items-center justify-center mb-1.5 border border-white/10">
                           <Dumbbell className="w-4 h-4" />
@@ -271,7 +271,7 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                     </th>
 
                     {/* Column 4: Active Aging */}
-                    <th scope="col" className="p-4 sm:p-5 text-center w-[200px]">
+                    <th scope="col" className="p-4 sm:p-5 text-center w-[190px]">
                       <div className="flex flex-col items-center">
                         <div className="w-8 h-8 rounded-lg bg-white/5 text-[#f97316] flex items-center justify-center mb-1.5 border border-white/10">
                           <Shield className="w-4 h-4" />
@@ -286,7 +286,7 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                     </th>
 
                     {/* Column 5: Competition Prep */}
-                    <th scope="col" className="p-4 sm:p-5 text-center w-[210px] bg-[#f97316]/10 border-l border-[#f97316]/30">
+                    <th scope="col" className="p-4 sm:p-5 text-center w-[200px] bg-[#f97316]/10 border-l border-[#f97316]/30">
                       <div className="flex flex-col items-center">
                         <div className="w-8 h-8 rounded-lg bg-[#f97316] text-black flex items-center justify-center mb-1.5 shadow-md shadow-[#f97316]/30">
                           <Award className="w-4 h-4" />
@@ -308,8 +308,8 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                       key={idx}
                       className="hover:bg-white/[0.025] transition-colors even:bg-white/[0.01]"
                     >
-                      {/* Feature Name */}
-                      <td className="p-4 sm:p-5 font-bold text-white text-xs sm:text-sm align-middle">
+                      {/* Feature Name (Sticky Left) */}
+                      <td className="p-4 sm:p-5 font-bold text-white text-xs sm:text-sm align-middle sticky left-0 z-20 bg-[#0e0e12] border-r border-white/10 shadow-[4px_0_10px_rgba(0,0,0,0.3)]">
                         {row.feature}
                       </td>
 
@@ -336,11 +336,11 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                   ))}
                 </tbody>
 
-                {/* Table Footer with Column-Aligned Action Buttons */}
-                <tfoot>
-                  <tr className="border-t border-white/10 bg-zinc-950/80">
-                    <td className="p-4 sm:p-5 text-xs text-zinc-500 font-mono align-middle">
-                      Select specialist program
+                {/* Table Footer with Pinned Sticky Buttons */}
+                <tfoot className="sticky bottom-0 z-30 bg-[#101017] border-t border-white/15 shadow-[0_-6px_20px_rgba(0,0,0,0.7)]">
+                  <tr>
+                    <td className="p-4 sm:p-5 text-xs text-zinc-400 font-mono align-middle sticky left-0 z-40 bg-[#101017] border-r border-white/10 shadow-[4px_0_10px_rgba(0,0,0,0.4)]">
+                      Select specialist track
                     </td>
 
                     <td className="p-4 sm:p-5 text-center align-middle">
@@ -382,7 +382,7 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                       </button>
                     </td>
 
-                    <td className="p-4 sm:p-5 text-center align-middle bg-[#f97316]/[0.03] border-l border-[#f97316]/20">
+                    <td className="p-4 sm:p-5 text-center align-middle bg-[#f97316]/[0.05] border-l border-[#f97316]/25">
                       <button
                         type="button"
                         onClick={() => {

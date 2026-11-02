@@ -17,7 +17,7 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
   });
 
   test('2. Authentication: Invalid credentials display error message', async ({ page }) => {
-    await page.goto('/login');
+    await page.goto('/login/client');
     await page.locator('#login-email').fill('unknown@fitclub.com');
     await page.locator('#login-password').fill('WrongPassword123!');
     await page.locator('button[type="submit"]').click();
@@ -28,15 +28,15 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
   });
 
   test('3. Authentication: 1-Click Demo Login authenticates Alex Morgan and enters portal', async ({ page }) => {
-    await page.goto('/login');
+    await page.goto('/login/client');
     
     // Click 1-Click Demo Login
     const demoBtn = page.locator('button', { hasText: '1-Click Demo Login' });
     await expect(demoBtn).toBeVisible();
     await demoBtn.click();
 
-    // Should redirect to portal home
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/);
+    // Should redirect to portal dashboard / home
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
     await expect(page.locator('h1')).toContainText('Welcome back, Alex');
     await expect(page.locator('main').locator('text=FC-84920')).toBeVisible();
   });
@@ -55,7 +55,7 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
     await page.locator('button', { hasText: 'Create Client Account' }).click();
 
     // Auto-login into client workspace
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/, { timeout: 8000 });
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/, { timeout: 8000 });
     await expect(page.locator('h1')).toContainText('Welcome back, Jordan');
   });
 
@@ -72,7 +72,7 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
     await page.locator('button', { hasText: 'Verify & Activate Portal' }).click();
 
     // Auto-login into client workspace
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/, { timeout: 8000 });
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/, { timeout: 8000 });
     await expect(page.locator('h1')).toContainText('Welcome back, Sarah');
     await expect(page.locator('main').locator('text=FC-10244')).toBeVisible();
   });
@@ -98,9 +98,9 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
 
   test('7. Client Portal Shell: Exactly 4 primary destinations in exact order', async ({ page }) => {
     // Log in as demo client
-    await page.goto('/login');
+    await page.goto('/login/client');
     await page.locator('button', { hasText: '1-Click Demo Login' }).click();
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/);
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
 
     // Desktop nav items in left sidebar
     const navButtons = page.locator('nav[aria-label="Portal Navigation"] button:not(:has-text("Member Services"))');
@@ -117,9 +117,9 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
   });
 
   test('8. Home Page: Content blocks (Summary, Today\'s Workout, Streak, Announcements)', async ({ page }) => {
-    await page.goto('/login');
+    await page.goto('/login/client');
     await page.locator('button', { hasText: '1-Click Demo Login' }).click();
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/);
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
 
     // Check Membership summary card
     await expect(page.locator('text=Active Tier')).toBeVisible();
@@ -140,9 +140,9 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
   });
 
   test('9. My Fitness & Workout Execution: Set logging, timer & completion flow', async ({ page }) => {
-    await page.goto('/login');
+    await page.goto('/login/client');
     await page.locator('button', { hasText: '1-Click Demo Login' }).click();
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/);
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
 
     // Navigate to My Fitness
     await page.goto('/portal/client/fitness');
@@ -179,9 +179,9 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
   });
 
   test('10. Schedule & Activity: Explore classes, book spot, cancel booking', async ({ page }) => {
-    await page.goto('/login');
+    await page.goto('/login/client');
     await page.locator('button', { hasText: '1-Click Demo Login' }).click();
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/);
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
 
     // Navigate to Schedule
     await page.goto('/portal/client/schedule');
@@ -189,7 +189,7 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
 
     // Check nearest confirmed session
     await expect(page.locator('text=Nearest Confirmed Session')).toBeVisible();
-    await expect(page.locator('text=Personal Coaching: Barbell Biomechanics')).toBeVisible();
+    await expect(page.getByText(/1-on-1 Biomechanics/i).first()).toBeVisible();
 
     // Switch to Explore Classes tab
     await page.locator('button', { hasText: 'Explore Classes' }).click();
@@ -199,7 +199,7 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
     const reserveButtons = page.locator('button', { hasText: 'Reserve Spot' });
     if (await reserveButtons.count() > 0) {
       await reserveButtons.first().click();
-      await expect(page.locator('text=Spot Reserved')).toBeVisible();
+      await expect(page.locator('text=Spot Reserved').first()).toBeVisible();
     }
 
     // Switch back to Upcoming Sessions and test cancellation dialog
@@ -213,9 +213,9 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
   });
 
   test('11. Membership: 3 Internal Subdivisions (My Membership, Explore Plans, Billing & Payments)', async ({ page }) => {
-    await page.goto('/login');
+    await page.goto('/login/client');
     await page.locator('button', { hasText: '1-Click Demo Login' }).click();
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/);
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
 
     // Navigate to Membership
     await page.goto('/portal/client/membership');
@@ -271,7 +271,7 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
 
     // Open Compare Plans Modal
     await page.locator('button', { hasText: 'Compare Membership Plans' }).first().click();
-    await expect(page.locator('text=Compare FitClub Membership Plans')).toBeVisible();
+    await expect(page.getByText(/Compare FitClub Plans & Programs/i).first()).toBeVisible();
     // Test Specialized Comparison in Compare Modal
     await page.locator('button', { hasText: 'Specialized Coaching (4 Programs)' }).click();
     await expect(page.locator('text=OB-GYN safe protocol').first()).toBeVisible();
@@ -300,9 +300,9 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
   });
 
   test('12. Member Services (Auxiliary): Coach change, health checkup, QR issue report', async ({ page }) => {
-    await page.goto('/login');
+    await page.goto('/login/client');
     await page.locator('button', { hasText: '1-Click Demo Login' }).click();
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/);
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
 
     // Open Member Services
     await page.goto('/portal/client/member-services');
@@ -328,9 +328,9 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
   });
 
   test('13. Explore Plans: Selecting plan opens confirmation modal, requires authorization checkbox, updates membership', async ({ page }) => {
-    await page.goto('/login');
+    await page.goto('/login/client');
     await page.locator('button', { hasText: '1-Click Demo Login' }).click();
-    await expect(page).toHaveURL(/.*\/portal\/client\/home/);
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
 
     // Navigate to Membership -> Explore Plans
     await page.goto('/portal/client/membership');

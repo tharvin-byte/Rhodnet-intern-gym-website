@@ -17,6 +17,30 @@ export const DEMO_CLIENT: User = {
   avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
 };
 
+export const DEMO_TRAINER: User = {
+  id: 'tr-marcus',
+  email: 'marcus.vance@fitclub.com',
+  name: 'Coach Marcus Vance',
+  role: 'TRAINER',
+  membershipId: 'staff-01',
+  memberNumber: 'FC-STAFF-01',
+  phone: '+1 (555) 890-1234',
+  joinedDate: 'Mar 10, 2022',
+  avatarUrl: 'https://images.unsplash.com/photo-1567013127542-490d757e51fc?auto=format&fit=crop&w=400&q=80',
+};
+
+export const DEMO_OWNER: User = {
+  id: 'usr-owner-01',
+  email: 'owner@fitclub.com',
+  name: 'Elena Rostova',
+  role: 'OWNER',
+  membershipId: 'exec-01',
+  memberNumber: 'FC-OWNER-01',
+  phone: '+1 (555) 777-9900',
+  joinedDate: 'Jan 01, 2020',
+  avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80',
+};
+
 // Known existing gym members who can activate online accounts
 export const EXISTING_GYM_MEMBERS = [
   {
@@ -46,11 +70,23 @@ class AuthService {
   private listeners: Array<(user: User | null) => void> = [];
 
   constructor() {
-    // Ensure default demo client is registered in local storage if not present
+    // Ensure default demo client and demo trainer are registered in local storage if not present
     if (typeof window !== 'undefined') {
       const storedUsers = this.getStoredUsers();
+      let changed = false;
       if (!storedUsers.some(u => u.email === DEMO_CLIENT.email)) {
         storedUsers.push(DEMO_CLIENT);
+        changed = true;
+      }
+      if (!storedUsers.some(u => u.email === DEMO_TRAINER.email)) {
+        storedUsers.push(DEMO_TRAINER);
+        changed = true;
+      }
+      if (!storedUsers.some(u => u.email === DEMO_OWNER.email)) {
+        storedUsers.push(DEMO_OWNER);
+        changed = true;
+      }
+      if (changed) {
         localStorage.setItem(STORAGE_KEY_USERS, JSON.stringify(storedUsers));
       }
     }
@@ -88,10 +124,25 @@ class AuthService {
 
   public isAuthenticated(): boolean {
     const user = this.getCurrentUser();
+    return user !== null;
+  }
+
+  public isClient(): boolean {
+    const user = this.getCurrentUser();
     return user !== null && user.role === 'CLIENT';
   }
 
-  public async login(email: string, password: string): Promise<User> {
+  public isTrainer(): boolean {
+    const user = this.getCurrentUser();
+    return user !== null && user.role === 'TRAINER';
+  }
+
+  public isOwner(): boolean {
+    const user = this.getCurrentUser();
+    return user !== null && user.role === 'OWNER';
+  }
+
+  public async login(email: string, password: string, requiredRole?: 'CLIENT' | 'TRAINER' | 'OWNER'): Promise<User> {
     // Artificial latency for authentic async feel
     await new Promise(r => setTimeout(r, 400));
 
@@ -99,6 +150,9 @@ class AuthService {
 
     // Demo client quick path
     if (cleanEmail === DEMO_CLIENT.email.toLowerCase() && (password === 'Password123!' || password === 'demo')) {
+      if (requiredRole && requiredRole !== 'CLIENT') {
+        throw new Error('Access denied. This account has member permissions. Please sign in via the Client Portal.');
+      }
       const session: AuthSession = {
         user: DEMO_CLIENT,
         token: 'mock-jwt-client-' + Date.now(),
@@ -109,17 +163,58 @@ class AuthService {
       return DEMO_CLIENT;
     }
 
+    // Demo trainer quick path (Coach Marcus Vance)
+    if (cleanEmail === DEMO_TRAINER.email.toLowerCase() && (password === 'Password123!' || password === 'demo')) {
+      if (requiredRole && requiredRole !== 'TRAINER') {
+        throw new Error('Trainer credentials detected. Please sign in via the Trainer Portal.');
+      }
+      const session: AuthSession = {
+        user: DEMO_TRAINER,
+        token: 'mock-jwt-trainer-' + Date.now(),
+        expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      };
+      localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
+      this.notify(DEMO_TRAINER);
+      return DEMO_TRAINER;
+    }
+
+    // Demo owner quick path (Elena Rostova - Gym Owner)
+    if (cleanEmail === DEMO_OWNER.email.toLowerCase() && (password === 'Password123!' || password === 'demo')) {
+      if (requiredRole && requiredRole !== 'OWNER') {
+        throw new Error('Owner credentials detected. Please sign in via the Gym Owner Portal.');
+      }
+      const session: AuthSession = {
+        user: DEMO_OWNER,
+        token: 'mock-jwt-owner-' + Date.now(),
+        expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      };
+      localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
+      this.notify(DEMO_OWNER);
+      return DEMO_OWNER;
+    }
+
     // Check registered users
     const users = this.getStoredUsers();
     const found = users.find(u => u.email.toLowerCase() === cleanEmail);
 
     if (found && password.length >= 6) {
-      if (found.role !== 'CLIENT') {
-        throw new Error('Access denied. This portal is for gym members only.');
+      if (found.role !== 'CLIENT' && found.role !== 'TRAINER' && found.role !== 'OWNER') {
+        throw new Error('Access denied. Valid staff, member, or executive credentials required.');
+      }
+      if (requiredRole && found.role !== requiredRole) {
+        if (requiredRole === 'TRAINER') {
+          throw new Error('Access denied. Trainer credentials required.');
+        } else if (requiredRole === 'CLIENT') {
+          throw new Error('Access denied. Member credentials required.');
+        } else if (requiredRole === 'OWNER') {
+          throw new Error('Access denied. Gym Owner credentials required.');
+        } else {
+          throw new Error(`Access denied. ${requiredRole} credentials required.`);
+        }
       }
       const session: AuthSession = {
         user: found,
-        token: 'mock-jwt-client-' + Date.now(),
+        token: 'mock-jwt-' + found.role.toLowerCase() + '-' + Date.now(),
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
       };
       localStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(session));
