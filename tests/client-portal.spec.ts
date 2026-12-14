@@ -359,5 +359,31 @@ test.describe('FitClub Client Portal & Member Authentication Suite', () => {
     await expect(page.locator('text=Success! Your membership has been updated to Premium Plan')).toBeVisible();
     await expect(page.locator('text=Premium Tier • Active')).toBeVisible();
   });
+
+  test('14. Ask Chatbot (Auxiliary): ChatGPT-style AI assistant answers queries and creates threads', async ({ page }) => {
+    await page.goto('/login/client');
+    await page.locator('button', { hasText: '1-Click Demo Login' }).click();
+    await expect(page).toHaveURL(/.*\/portal\/client\/(dashboard|home)/);
+
+    // Open Ask Chatbot via Profile Menu (accessible on both desktop & mobile)
+    await page.locator('button[aria-label="Member profile menu"]').click();
+    await page.locator('button', { hasText: 'Ask Chatbot' }).last().click();
+
+    await expect(page).toHaveURL(/.*\/portal\/client\/chatbot/);
+    await expect(page.locator('h1', { hasText: 'How can I help you today' })).toBeVisible();
+
+    // Click a suggestion card
+    await page.locator('button', { hasText: "What's my workout today?" }).click();
+    await expect(page.locator('text=Upper Body Hypertrophy & Core Stability').first()).toBeVisible();
+
+    // Send a custom question about membership
+    await page.locator('textarea[aria-label="Message FitClub AI"]').fill('When does my membership renew?');
+    await page.locator('button[aria-label="Send message"]').click();
+    await expect(page.locator('text=Elite Coaching & Recovery Plan').first()).toBeVisible();
+
+    // Start a new chat
+    await page.locator('button', { hasText: 'New Chat' }).first().click();
+    await expect(page.locator('h1', { hasText: 'How can I help you today' })).toBeVisible();
+  });
 });
 

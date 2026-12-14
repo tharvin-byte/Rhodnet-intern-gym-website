@@ -33,6 +33,7 @@ import { WorkoutDetailPage } from './pages/portal/WorkoutDetailPage';
 import { SchedulePage } from './pages/portal/SchedulePage';
 import { MembershipPage } from './pages/portal/MembershipPage';
 import { MemberServicesPage } from './pages/portal/MemberServicesPage';
+import { AskChatbotPage } from './pages/portal/AskChatbotPage';
 
 // Portal Components & Pages (Trainer)
 import { TrainerShell } from './components/portal/TrainerShell';
@@ -837,6 +838,8 @@ export const App: React.FC = () => {
       activeTab = 'membership';
     } else if (currentRoute.startsWith('/portal/client/member-services')) {
       activeTab = 'services';
+    } else if (currentRoute.startsWith('/portal/client/chatbot')) {
+      activeTab = 'chatbot';
     }
 
     const isWorkoutDetail = currentRoute.startsWith('/portal/client/fitness/workouts/');
@@ -851,6 +854,7 @@ export const App: React.FC = () => {
           else if (tab === 'schedule') navigateTo('/portal/client/schedule');
           else if (tab === 'membership') navigateTo('/portal/client/membership');
           else if (tab === 'services') navigateTo('/portal/client/member-services');
+          else if (tab === 'chatbot') navigateTo('/portal/client/chatbot');
         }}
         onNavigatePublic={() => goToHomePage()}
       >
@@ -882,6 +886,22 @@ export const App: React.FC = () => {
           />
         ) : activeTab === 'services' ? (
           <MemberServicesPage currentUser={currentUser} />
+        ) : activeTab === 'chatbot' ? (
+          <AskChatbotPage
+            currentUser={currentUser}
+            onNavigateTab={(tab) => {
+              if (tab === 'home') navigateTo('/portal/client/dashboard');
+              else if (tab === 'fitness') navigateTo('/portal/client/fitness');
+              else if (tab === 'schedule') navigateTo('/portal/client/schedule');
+              else if (tab === 'membership') navigateTo('/portal/client/membership');
+              else if (tab === 'services') navigateTo('/portal/client/member-services');
+              else if (tab === 'chatbot') navigateTo('/portal/client/chatbot');
+            }}
+            onOpenWorkout={(id) => {
+              setActiveWorkoutId(id);
+              navigateTo(`/portal/client/fitness/workouts/${id}`);
+            }}
+          />
         ) : (
           <ClientHomePage
             currentUser={currentUser}
