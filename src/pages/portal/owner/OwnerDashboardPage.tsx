@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Users,
   DollarSign,
@@ -29,6 +29,12 @@ export const OwnerDashboardPage: React.FC<OwnerDashboardPageProps> = ({
   onNavigateTab,
 }) => {
   const [period, setPeriod] = useState<string>('This Month (Oct 2026)');
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const unsub = ownerDataService.subscribe(() => setSyncTick((t) => t + 1));
+    return () => unsub();
+  }, []);
 
   const branches = ownerDataService.getBranches();
   const branchName = selectedBranchId === 'all'
@@ -40,11 +46,11 @@ export const OwnerDashboardPage: React.FC<OwnerDashboardPageProps> = ({
   const members = ownerDataService.getMembers(selectedBranchId);
   const activeCount = members.filter(m => m.status === 'Active').length;
   const expiringCount = members.filter(m => m.status === 'Expiring Soon').length;
-  const requests = ownerDataService.getRequests();
+  const requests = ownerDataService.getRequests(selectedBranchId);
   const pendingRequests = requests.filter(r => r.status === 'Submitted');
-  const tickets = ownerDataService.getIssueTickets();
+  const tickets = ownerDataService.getIssueTickets(selectedBranchId);
   const openTickets = tickets.filter(t => t.status !== 'Resolved' && t.status !== 'Closed');
-  const urgentTickets = openTickets.filter(t => t.priority === 'High');
+  const urgentTickets = openTickets.filter(t => t.priority === 'High' || t.priority === 'Urgent');
 
   // Multiplier based on branch filter
   const branchMultiplier = selectedBranchId === 'br-downtown' ? 0.45 : selectedBranchId === 'br-olympic' ? 0.32 : selectedBranchId === 'br-westend' ? 0.23 : 1.0;
@@ -263,7 +269,9 @@ export const OwnerDashboardPage: React.FC<OwnerDashboardPageProps> = ({
                       Pending
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-400 line-clamp-1">{req.details.Reason || 'Member submitted service request.'}</p>
+                  <p className="text-[11px] text-zinc-400 line-clamp-1">
+                    {req.details.reason || req.details.Reason || req.details.message || 'Member submitted service request.'}
+                  </p>
                 </div>
               ))}
 

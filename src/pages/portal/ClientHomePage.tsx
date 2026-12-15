@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { User } from '../../types/auth';
-import type { Workout, Booking, MembershipRecord, ServiceRequest } from '../../types/portal';
+import type { Workout, Booking, MembershipRecord, ServiceRequest, CoachingNoteItem } from '../../types/portal';
 import { portalDataService } from '../../services/portalDataService';
 import type { PortalTab } from '../../components/portal/PortalShell';
 import { toast } from 'sonner';
@@ -40,6 +40,7 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [nextBooking, setNextBooking] = useState<Booking | null>(null);
   const [membership, setMembership] = useState<MembershipRecord | null>(null);
+  const [latestCoachNote, setLatestCoachNote] = useState<CoachingNoteItem | null>(null);
 
   // Weekly Health Checkup state
   const [pendingCheckup, setPendingCheckup] = useState<ServiceRequest | null>(null);
@@ -55,6 +56,16 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
   const [chkAdherence, setChkAdherence] = useState('100% Completed All Prescribed Workouts');
   const [chkNotes, setChkNotes] = useState('');
 
+  const assignedCoachName = currentUser.assignedTrainerName || 'Coach Marcus Vance';
+  const assignedCoachInitials = assignedCoachName
+    .replace(/^Coach\s+/i, '')
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase() || 'FC';
+
   const refreshData = () => {
     setWorkout(portalDataService.getTodayWorkout());
     const bookings = portalDataService.getBookings().filter(b => b.status === 'Confirmed');
@@ -62,11 +73,15 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
     setMembership(portalDataService.getMembership());
     const pending = portalDataService.getPendingWeeklyCheckupForClient(currentUser.id);
     setPendingCheckup(pending);
+    const notes = portalDataService.getPublicCoachingNotes();
+    setLatestCoachNote(notes[0] || null);
   };
 
   useEffect(() => {
     refreshData();
-  }, [currentUser]);
+    const unsub = portalDataService.subscribe(refreshData);
+    return () => unsub();
+  }, [currentUser.id, currentUser.assignedTrainerName]);
 
   const handleSubmitWeeklyCheckup = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,7 +100,7 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
     setSubmittedCheckupSuccess(true);
     setIsCheckupModalOpen(false);
     refreshData();
-    toast.success('Weekly Health Checkup submitted to Coach Marcus Vance!');
+    toast.success(`Weekly Health Checkup submitted to ${assignedCoachName}!`);
   };
 
   const firstName = currentUser.name.split(' ')[0] || 'Athlete';
@@ -134,23 +149,24 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
                 Weekly Health Checkup
               </span>
               <span className="text-xs text-zinc-400">
-                Conducted weekly by Coach Marcus Vance
+                Conducted weekly by {assignedCoachName}
               </span>
               {pendingCheckup && (
                 <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">
-                  Form Requested by Coach
+                  {pendingCheckup.subject || 'Form Requested by Coach'}
                 </span>
               )}
             </div>
             <h3 className="text-lg font-bold text-white">
               {submittedCheckupSuccess
                 ? 'Weekly Health Checkup Submitted'
-                : 'Weekly Athlete Health & Recovery Checkup'}
+                : pendingCheckup?.subject || 'Weekly Athlete Health & Recovery Checkup'}
             </h3>
             <p className="text-xs text-zinc-300 mt-1 max-w-xl leading-relaxed">
               {submittedCheckupSuccess
-                ? 'Your weekly health checkup has been recorded and delivered to Coach Marcus Vance. He will review your metrics and adjust your workouts accordingly.'
-                : 'Coach Marcus Vance conducts weekly checkups to monitor your weight trend, energy, sleep, and recovery before programming next week\'s training load.'}
+                ? `Your weekly health checkup has been recorded and delivered to ${assignedCoachName}. Your coach will review your metrics and adjust your workouts accordingly.`
+                : pendingCheckup?.staffNotesVisibleToMember ||
+                  `${assignedCoachName} conducts weekly checkups to monitor your weight trend, energy, sleep, and recovery before programming next week's training load.`}
             </p>
           </div>
         </div>
@@ -477,21 +493,27 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
               <span className="text-[10px] font-black uppercase tracking-widest text-[#f97316] bg-[#f97316]/10 px-2.5 py-1 rounded-full">
                 Trainer's Direct Note
               </span>
-              <span className="text-xs text-zinc-400 font-medium">Updated Yesterday</span>
+              <span className="text-xs text-zinc-400 font-medium">
+                {latestCoachNote ? latestCoachNote.timestamp : 'Assigned Coach'}
+              </span>
             </div>
 
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-zinc-800 text-[#f97316] flex items-center justify-center font-black">
-                MV
+                {assignedCoachInitials}
               </div>
               <div>
-                <h4 className="text-sm font-bold text-white">Coach Marcus Vance</h4>
-                <span className="text-[11px] text-zinc-400">Head Strength &amp; Biomechanics Specialist</span>
+                <h4 className="text-sm font-bold text-white">
+                  {latestCoachNote?.authorName || assignedCoachName}
+                </h4>
+                <span className="text-[11px] text-zinc-400">Assigned FitClub Performance Coach</span>
               </div>
             </div>
 
             <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed p-4 rounded-2xl bg-zinc-950/70 border border-white/5 mb-4">
-              "Great work dialing in bar speed on Tuesday's front squats. For today's flat bench, make sure to anchor your lat engagement before un-racking. We'll review your 8-week deload progression during Monday's assessment."
+              {latestCoachNote
+                ? `"${latestCoachNote.text}"`
+                : `"Welcome to your training block with ${assignedCoachName}. Keep logging your sets and weekly checkups so your progression stays calibrated."`}
             </p>
           </div>
 
@@ -645,7 +667,7 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
                       Weekly Health Checkup Form
                     </h3>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      Athlete: {currentUser.name} • Assigned Coach: Coach Marcus Vance
+                      Athlete: {currentUser.name} • Assigned Coach: {assignedCoachName}
                     </p>
                   </div>
                 </div>

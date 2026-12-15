@@ -72,6 +72,15 @@ import { PLANS_DATA, SPECIALIZED_PLANS_DATA } from './data/gymData';
 const SECTIONS: NavSection[] = ['home', 'transformations', 'experience', 'plans'];
 
 export const App: React.FC = () => {
+  return (
+    <>
+      <AppContent />
+      <Toaster richColors theme="dark" position="bottom-right" />
+    </>
+  );
+};
+
+const AppContent: React.FC = () => {
   const activeSection = useScrollSpy(SECTIONS, 140);
   const prefersReducedMotion = useReducedMotion();
 
@@ -1051,9 +1060,6 @@ export const App: React.FC = () => {
         isOpen={!!legalModalType}
         onClose={() => setLegalModalType(null)}
       />
-
-      {/* Sonner toast notifications */}
-      <Toaster richColors theme="dark" position="bottom-right" />
     </div>
   );
 };

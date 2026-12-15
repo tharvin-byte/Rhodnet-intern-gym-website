@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Download,
   Layers,
@@ -26,6 +26,12 @@ interface OwnerReportsPageProps {
 export const OwnerReportsPage: React.FC<OwnerReportsPageProps> = () => {
   const [activeTab, setActiveTab] = useState<'analytics' | 'comparison'>('analytics');
   const [datePeriod, setDatePeriod] = useState('October 2026');
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const unsub = ownerDataService.subscribe(() => setSyncTick((t) => t + 1));
+    return () => unsub();
+  }, []);
 
   const comparisonMetrics = ownerDataService.getBranchComparisonMetrics(datePeriod);
 
@@ -418,10 +424,10 @@ export const OwnerReportsPage: React.FC<OwnerReportsPageProps> = () => {
                   Highest Revenue Facility
                 </span>
                 <div className="text-xl sm:text-2xl font-black text-white font-teko mt-1">
-                  {highestRevBranch.branchName}
+                  {highestRevBranch?.branchName || 'Loading...'}
                 </div>
                 <div className="text-xs text-green-400 font-bold mt-0.5">
-                  ${highestRevBranch.revenueCollected.toLocaleString()} Collected
+                  ${(highestRevBranch?.revenueCollected || 0).toLocaleString()} Collected
                 </div>
               </div>
               <div className="w-10 h-10 rounded-2xl bg-green-500/10 border border-green-500/20 text-green-400 flex items-center justify-center font-black">
@@ -435,10 +441,10 @@ export const OwnerReportsPage: React.FC<OwnerReportsPageProps> = () => {
                   Largest Active Member Base
                 </span>
                 <div className="text-xl sm:text-2xl font-black text-white font-teko mt-1">
-                  {highestMemberBranch.branchName}
+                  {highestMemberBranch?.branchName || 'Loading...'}
                 </div>
                 <div className="text-xs text-amber-400 font-bold mt-0.5">
-                  {highestMemberBranch.activeMembers} Active Athletes
+                  {highestMemberBranch?.activeMembers || 0} Active Athletes
                 </div>
               </div>
               <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center font-black">
@@ -452,10 +458,10 @@ export const OwnerReportsPage: React.FC<OwnerReportsPageProps> = () => {
                   Top Retention Benchmark
                 </span>
                 <div className="text-xl sm:text-2xl font-black text-white font-teko mt-1">
-                  {highestRetentionBranch.branchName}
+                  {highestRetentionBranch?.branchName || 'Loading...'}
                 </div>
                 <div className="text-xs text-blue-400 font-bold mt-0.5">
-                  {highestRetentionBranch.retentionRate}% Monthly Retention
+                  {highestRetentionBranch?.retentionRate || 0}% Monthly Retention
                 </div>
               </div>
               <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center font-black">

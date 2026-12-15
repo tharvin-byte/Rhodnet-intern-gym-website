@@ -54,7 +54,9 @@ export const TrainerDashboardPage: React.FC<TrainerDashboardPageProps> = ({
 
   useEffect(() => {
     loadDashboardData();
-  }, [currentUser]);
+    const unsub = portalDataService.subscribe(loadDashboardData);
+    return () => unsub();
+  }, [currentUser.id]);
 
   const loadDashboardData = () => {
     const dashboardStats = portalDataService.getTrainerDashboardStats(currentUser.id);

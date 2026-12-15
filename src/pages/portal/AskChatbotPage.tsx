@@ -102,6 +102,21 @@ export const AskChatbotPage: React.FC<AskChatbotPageProps> = ({
   const activeThread = threads.find((t) => t.id === activeThreadId) || threads[0];
 
   useEffect(() => {
+    let mounted = true;
+    void chatbotService
+      .fetchThreadsFromApi(currentUser.id)
+      .then((apiThreads) => {
+        if (!mounted || !Array.isArray(apiThreads) || apiThreads.length === 0) return;
+        setThreads(apiThreads);
+        setActiveThreadId(apiThreads[0].id);
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [currentUser.id]);
+
+  useEffect(() => {
     chatbotService.saveThreads(currentUser.id, threads);
   }, [threads, currentUser.id]);
 
@@ -117,14 +132,18 @@ export const AskChatbotPage: React.FC<AskChatbotPageProps> = ({
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [inputText]);
 
-  const handleNewChat = () => {
+  const handleNewChat = async () => {
     if (isGenerating) return;
-    // Reuse current empty thread if it has no messages yet
     if (activeThread && activeThread.messages.length === 0) {
       textareaRef.current?.focus();
       return;
     }
-    const fresh = chatbotService.createEmptyThread();
+    let fresh = chatbotService.createEmptyThread();
+    try {
+      fresh = await chatbotService.createThreadOnApi();
+    } catch {
+      // keep local thread if offline
+    }
     setThreads((prev) => [fresh, ...prev]);
     setActiveThreadId(fresh.id);
     setInputText('');
@@ -134,6 +153,7 @@ export const AskChatbotPage: React.FC<AskChatbotPageProps> = ({
   const handleDeleteThread = (e: React.MouseEvent, threadId: string) => {
     e.stopPropagation();
     if (isGenerating) return;
+    void chatbotService.deleteThreadOnApi(threadId);
     setThreads((prev) => {
       const remaining = prev.filter((t) => t.id !== threadId);
       if (remaining.length === 0) {
@@ -154,11 +174,19 @@ export const AskChatbotPage: React.FC<AskChatbotPageProps> = ({
 
     const targetThreadId = activeThread.id;
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const streamMsgId = `msg-a-stream-${Date.now()}`;
 
     const userMsg: ChatMessage = {
       id: `msg-u-${Date.now()}`,
       role: 'user',
       content,
+      timestamp: nowTime,
+    };
+
+    const streamingPlaceholder: ChatMessage = {
+      id: streamMsgId,
+      role: 'assistant',
+      content: '',
       timestamp: nowTime,
     };
 
@@ -175,7 +203,7 @@ export const AskChatbotPage: React.FC<AskChatbotPageProps> = ({
           ...t,
           title: autoTitle,
           updatedAt: new Date().toISOString(),
-          messages: [...t.messages, userMsg],
+          messages: [...t.messages, userMsg, streamingPlaceholder],
         };
       })
     );
@@ -184,22 +212,44 @@ export const AskChatbotPage: React.FC<AskChatbotPageProps> = ({
     setIsGenerating(true);
 
     try {
-      const reply = await chatbotService.generateAssistantReply(content, currentUser);
-      const assistantMsg: ChatMessage = {
-        id: `msg-a-${Date.now()}`,
-        role: 'assistant',
-        content: reply.content,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        actions: reply.actions,
-      };
+      const doneData = await chatbotService.streamMessage(
+        targetThreadId,
+        content,
+        currentUser,
+        (token) => {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === targetThreadId
+                ? {
+                    ...t,
+                    messages: t.messages.map((m) =>
+                      m.id === streamMsgId ? { ...m, content: m.content + token } : m
+                    ),
+                  }
+                : t
+            )
+          );
+        }
+      );
 
       setThreads((prev) =>
         prev.map((t) =>
           t.id === targetThreadId
             ? {
                 ...t,
+                title: doneData.threadTitle || t.title,
                 updatedAt: new Date().toISOString(),
-                messages: [...t.messages, assistantMsg],
+                messages: t.messages.map((m) =>
+                  m.id === streamMsgId
+                    ? {
+                        ...m,
+                        id: doneData.id,
+                        content: doneData.content || m.content,
+                        timestamp: doneData.timestamp,
+                        actions: doneData.actions,
+                      }
+                    : m
+                ),
               }
             : t
         )
@@ -215,6 +265,9 @@ export const AskChatbotPage: React.FC<AskChatbotPageProps> = ({
     if (!lastUserMsg) return;
 
     const targetThreadId = activeThread.id;
+    const streamMsgId = `msg-a-stream-${Date.now()}`;
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
     setThreads((prev) =>
       prev.map((t) => {
         if (t.id !== targetThreadId) return t;
@@ -222,24 +275,50 @@ export const AskChatbotPage: React.FC<AskChatbotPageProps> = ({
         if (msgs[msgs.length - 1]?.role === 'assistant') {
           msgs.pop();
         }
+        msgs.push({ id: streamMsgId, role: 'assistant', content: '', timestamp: nowTime });
         return { ...t, messages: msgs };
       })
     );
 
     setIsGenerating(true);
     try {
-      const reply = await chatbotService.generateAssistantReply(lastUserMsg.content, currentUser);
-      const assistantMsg: ChatMessage = {
-        id: `msg-a-${Date.now()}`,
-        role: 'assistant',
-        content: reply.content,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        actions: reply.actions,
-      };
+      const doneData = await chatbotService.streamRegenerate(
+        targetThreadId,
+        lastUserMsg.content,
+        currentUser,
+        (token) => {
+          setThreads((prev) =>
+            prev.map((t) =>
+              t.id === targetThreadId
+                ? {
+                    ...t,
+                    messages: t.messages.map((m) =>
+                      m.id === streamMsgId ? { ...m, content: m.content + token } : m
+                    ),
+                  }
+                : t
+            )
+          );
+        }
+      );
       setThreads((prev) =>
         prev.map((t) =>
           t.id === targetThreadId
-            ? { ...t, updatedAt: new Date().toISOString(), messages: [...t.messages, assistantMsg] }
+            ? {
+                ...t,
+                updatedAt: new Date().toISOString(),
+                messages: t.messages.map((m) =>
+                  m.id === streamMsgId
+                    ? {
+                        ...m,
+                        id: doneData.id,
+                        content: doneData.content || m.content,
+                        timestamp: doneData.timestamp,
+                        actions: doneData.actions,
+                      }
+                    : m
+                ),
+              }
             : t
         )
       );

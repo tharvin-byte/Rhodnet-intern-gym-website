@@ -18,6 +18,7 @@ import type { User as AuthUser } from '../../types/auth';
 import type { NotificationItem } from '../../types/portal';
 import { authService } from '../../services/authService';
 import { portalDataService } from '../../services/portalDataService';
+import { formatNotificationTime } from '../../utils/notificationTime';
 
 export type PortalTab = 'home' | 'fitness' | 'schedule' | 'membership' | 'services' | 'chatbot';
 
@@ -38,6 +39,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
 }) => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
 
@@ -46,7 +48,28 @@ export const PortalShell: React.FC<PortalShellProps> = ({
 
   useEffect(() => {
     setNotifications(portalDataService.getNotifications());
-  }, []);
+    const unsub = portalDataService.subscribe(() => {
+      setNotifications(portalDataService.getNotifications());
+    });
+    const syncAll = () => {
+      void portalDataService.hydrateClientPortal();
+      void authService.refreshCurrentUser();
+    };
+    syncAll();
+    window.addEventListener('focus', syncAll);
+    return () => {
+      unsub();
+      window.removeEventListener('focus', syncAll);
+    };
+  }, [currentUser.id]);
+
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    setNowMs(Date.now());
+    void portalDataService.hydrateClientPortal();
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [isNotifOpen]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -67,6 +90,19 @@ export const PortalShell: React.FC<PortalShellProps> = ({
   const handleMarkAllRead = () => {
     const updated = portalDataService.markAllNotificationsAsRead();
     setNotifications([...updated]);
+  };
+
+  const handleNotificationClick = (notif: NotificationItem) => {
+    const updated = portalDataService.markNotificationAsRead(notif.id);
+    setNotifications([...updated]);
+    setIsNotifOpen(false);
+    const url = notif.actionUrl || '';
+    if (url.includes('fitness')) onNavigateTab('fitness');
+    else if (url.includes('schedule')) onNavigateTab('schedule');
+    else if (url.includes('membership')) onNavigateTab('membership');
+    else if (url.includes('member-services') || url.includes('services')) onNavigateTab('services');
+    else if (url.includes('chatbot')) onNavigateTab('chatbot');
+    else if (url.includes('dashboard')) onNavigateTab('home');
   };
 
   const handleLogout = () => {
@@ -258,8 +294,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#f97316] text-black text-[10px] font-black flex items-center justify-center shadow-md">
-                    {unreadCount}
+                  <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#f97316] text-black text-[10px] font-black flex items-center justify-center shadow-md">
+                    {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </button>
@@ -293,29 +329,37 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                           No notifications right now.
                         </div>
                       ) : (
-                        notifications.map((notif) => (
-                          <div
-                            key={notif.id}
-                            className={`p-3.5 hover:bg-white/[0.03] transition-colors ${
-                              !notif.read ? 'bg-[#f97316]/5' : ''
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2 mb-1">
-                              <span className="text-xs font-bold text-white leading-tight">
-                                {notif.title}
-                              </span>
-                              <span className="text-[10px] text-zinc-500 shrink-0 font-mono">
-                                {notif.timestamp}
-                              </span>
-                            </div>
-                            <p className="text-xs text-zinc-400 leading-relaxed mb-1.5">
-                              {notif.message}
-                            </p>
-                            {!notif.read && (
-                              <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#f97316]" />
-                            )}
-                          </div>
-                        ))
+                        notifications.map((notif) => {
+                          const timeFmt = formatNotificationTime(notif, nowMs);
+                          return (
+                            <button
+                              key={notif.id}
+                              type="button"
+                              onClick={() => handleNotificationClick(notif)}
+                              className={`w-full text-left p-3.5 hover:bg-white/[0.04] transition-colors cursor-pointer block ${
+                                !notif.read ? 'bg-[#f97316]/5' : ''
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2 mb-1">
+                                <span className="text-xs font-bold text-white leading-tight">
+                                  {notif.title}
+                                </span>
+                                <span
+                                  title={timeFmt.full}
+                                  className="text-[10px] text-zinc-400 shrink-0 font-mono"
+                                >
+                                  {timeFmt.display}
+                                </span>
+                              </div>
+                              <p className="text-xs text-zinc-400 leading-relaxed mb-1.5">
+                                {notif.message}
+                              </p>
+                              {!notif.read && (
+                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#f97316]" />
+                              )}
+                            </button>
+                          );
+                        })
                       )}
                     </div>
                   </motion.div>

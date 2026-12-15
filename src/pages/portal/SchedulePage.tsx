@@ -37,20 +37,15 @@ export const SchedulePage: React.FC = () => {
 
   useEffect(() => {
     refreshData();
+    const unsub = portalDataService.subscribe(refreshData);
+    return () => unsub();
   }, []);
 
   const handleBookClass = (classItem: ClassSession) => {
-    try {
-      portalDataService.bookClass(classItem.id);
-      refreshData();
-      setActionFeedback(`Successfully booked spot for ${classItem.title}!`);
-      setTimeout(() => setActionFeedback(null), 3000);
-    } catch (err: unknown) {
-      if (err instanceof Error) {
-        setActionFeedback(err.message);
-        setTimeout(() => setActionFeedback(null), 3000);
-      }
-    }
+    const res = portalDataService.bookClass(classItem.id);
+    refreshData();
+    setActionFeedback(res.message);
+    setTimeout(() => setActionFeedback(null), 3500);
   };
 
   const handleConfirmCancelBooking = () => {

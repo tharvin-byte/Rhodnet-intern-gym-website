@@ -40,6 +40,7 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
 }) => {
   // Navigation Sub-tabs: 'history' | 'requests' | 'protocols'
   const [activeTab, setActiveTab] = useState<'history' | 'requests' | 'protocols'>('history');
+  const [requestStatusFilter, setRequestStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
 
   const [clients, setClients] = useState<TrainerClientRecord[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string>(initialClientId || 'all');
@@ -55,14 +56,116 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
   const [detailModalAssessment, setDetailModalAssessment] = useState<AssessmentRecord | null>(null);
   const [selectedRequestDetails, setSelectedRequestDetails] = useState<ServiceRequest | null>(null);
 
+  // Compute live Previous Benchmark & Cycle Change against earlier records for the same client
+  const resolvedDetailMetrics = useMemo(() => {
+    if (!detailModalAssessment) return [];
+
+    const canonicalKey = (name: string) => {
+      const cleaned = (name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const aliases: Record<string, string> = {
+        'total body weight': 'body weight',
+        'current weight': 'body weight',
+        weight: 'body weight',
+        'body weight': 'body weight',
+        'standing height': 'height',
+        height: 'height',
+        'sleep quality': 'sleep & recovery',
+        'sleep & recovery': 'sleep & recovery',
+        'soreness / pain': 'soreness / pain',
+        'injury / pain status': 'soreness / pain',
+        'primary goal': 'fitness goal',
+        'primary fitness goal': 'fitness goal',
+        'fitness goal': 'fitness goal',
+      };
+      return aliases[cleaned] || cleaned;
+    };
+
+    const parseNumeric = (raw: string | number | undefined): number | null => {
+      if (raw === undefined || raw === null) return null;
+      const cleaned = String(raw).trim().replace(/,/g, '');
+      const m = cleaned.match(/^[+-]?\d+(?:\.\d+)?/);
+      return m ? parseFloat(m[0]) : null;
+    };
+
+    const currentIdx = assessments.findIndex((a) => a.id === detailModalAssessment.id);
+    const priorRecords = assessments.filter((a, idx) => {
+      if (a.id === detailModalAssessment.id) return false;
+      if (a.clientId !== detailModalAssessment.clientId) return false;
+      // assessments are ordered newest-first; take records strictly older than this one
+      if (currentIdx >= 0) return idx > currentIdx;
+      return a.date <= detailModalAssessment.date;
+    });
+
+    const priorByKey: Record<string, AssessmentMetricItem> = {};
+    for (const rec of priorRecords) {
+      for (const pm of rec.metrics || []) {
+        const key = canonicalKey(pm.name);
+        if (key && !priorByKey[key] && pm.value !== undefined && String(pm.value).trim() !== '') {
+          priorByKey[key] = pm;
+        }
+      }
+    }
+
+    return detailModalAssessment.metrics.map((m) => {
+      if (m.previousValue && m.change) return m;
+      const prev = priorByKey[canonicalKey(m.name)];
+      if (!prev) return m;
+
+      const prevVal = String(prev.value).trim();
+      const currVal = String(m.value).trim();
+      const currNum = parseNumeric(currVal);
+      const prevNum = parseNumeric(prevVal);
+
+      let change: string;
+      if (currNum !== null && prevNum !== null) {
+        const diff = currNum - prevNum;
+        if (Math.abs(diff) < 1e-9) {
+          change = 'No change';
+        } else {
+          const sign = diff > 0 ? '+' : '-';
+          const absVal = Math.abs(diff);
+          const numStr =
+            Math.abs(absVal - Math.round(absVal)) < 1e-6
+              ? String(Math.round(absVal))
+              : absVal.toFixed(1).replace(/\.0$/, '');
+          const ignoreUnits = new Set([
+            '',
+            'Recorded',
+            'Status',
+            'Goal',
+            'Level',
+            'Quality',
+            'Rating',
+            'Schedule',
+            'Verified',
+          ]);
+          change = ignoreUnits.has((m.unit || '').trim())
+            ? `${sign}${numStr}`
+            : `${sign}${numStr} ${m.unit}`;
+        }
+      } else {
+        change = currVal.toLowerCase() === prevVal.toLowerCase() ? 'No change' : 'Updated';
+      }
+
+      return {
+        ...m,
+        previousValue: prevVal,
+        change,
+      };
+    });
+  }, [detailModalAssessment, assessments]);
+
   // Send Weekly Checkup Form fields
   const [sendTargetClientId, setSendTargetClientId] = useState('usr-client-01');
+  const [sendCheckupCycle, setSendCheckupCycle] = useState('Weekly Health & Recovery Checkup — Week 4');
+  const [customCheckupCycle, setCustomCheckupCycle] = useState('');
   const [sendInstructions, setSendInstructions] = useState(
     'Please submit your weekly body weight, energy rating, sleep quality, and any muscle soreness before Friday.'
   );
 
   // New assessment form fields
   const [formClientId, setFormClientId] = useState('usr-client-01');
+  const [linkedRequestId, setLinkedRequestId] = useState<string | undefined>(undefined);
   const [formType, setFormType] = useState<AssessmentRecord['type']>('Body Composition');
   const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0]);
   const [formNextReviewDate, setFormNextReviewDate] = useState(
@@ -93,7 +196,9 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
 
   useEffect(() => {
     loadData();
-  }, [currentUser]);
+    const unsub = portalDataService.subscribe(loadData);
+    return () => unsub();
+  }, [currentUser.id]);
 
   // Handle Assessment Type Change in creation form
   const handleTypeChange = (type: AssessmentRecord['type']) => {
@@ -167,9 +272,11 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
       privateTrainerNotes: formPrivateNotes.trim() || 'Athlete responded well with solid technique.',
       nextReviewDate: formNextReviewDate,
       consentStatus: 'Consented & Verified',
+      requestId: linkedRequestId,
     });
 
     toast.success(`Assessment successfully recorded for ${client.name}!`);
+    setLinkedRequestId(undefined);
     setIsModalOpen(false);
     loadData();
     setDetailModalAssessment(newRecord);
@@ -179,11 +286,13 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
   const handleLaunchProtocolForm = (
     type: AssessmentRecord['type'],
     targetClientId?: string,
-    prefilledObservations?: string
+    prefilledObservations?: string,
+    reqId?: string
   ) => {
     if (targetClientId) {
       setFormClientId(targetClientId);
     }
+    setLinkedRequestId(reqId);
     handleTypeChange(type);
     if (prefilledObservations) {
       setFormObservations(prefilledObservations);
@@ -196,16 +305,52 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
     return serviceRequests.filter((r) => r.type === 'Health Checkup');
   }, [serviceRequests]);
 
+  const filteredIncomingRequests = useMemo(() => {
+    if (requestStatusFilter === 'completed') {
+      return incomingHealthRequests.filter((r) => r.status === 'Completed');
+    }
+    if (requestStatusFilter === 'pending') {
+      return incomingHealthRequests.filter((r) => r.status !== 'Completed' && r.status !== 'Declined');
+    }
+    return incomingHealthRequests;
+  }, [incomingHealthRequests, requestStatusFilter]);
+
+  const pendingIncomingCount = useMemo(
+    () => incomingHealthRequests.filter((r) => r.status !== 'Completed' && r.status !== 'Declined').length,
+    [incomingHealthRequests]
+  );
+
   // Handle Request Status Update
   const handleUpdateReqStatus = (reqId: string, newStatus: ServiceRequest['status']) => {
-    portalDataService.updateServiceRequestStatus(
-      reqId,
-      newStatus,
-      `Updated by ${currentUser.name} on ${new Date().toLocaleDateString()}`
+    const note =
+      newStatus === 'Completed'
+        ? `Assessment marked completed by ${currentUser.name} on ${new Date().toLocaleDateString()}.`
+        : newStatus === 'Scheduled'
+        ? `Assessment scheduled by ${currentUser.name} on ${new Date().toLocaleDateString()}.`
+        : `Status updated to ${newStatus} by ${currentUser.name} on ${new Date().toLocaleDateString()}.`;
+    portalDataService.updateServiceRequestStatus(reqId, newStatus, note);
+    toast.success(
+      newStatus === 'Completed'
+        ? 'Assessment marked as Completed and logged to Assessment History!'
+        : `Request status updated to "${newStatus}"`
     );
-    toast.success(`Request status updated to "${newStatus}"`);
     loadData();
   };
+
+  // Dynamic Assessment Type Filter options (always includes every recorded type + standard types)
+  const availableAssessmentTypes = useMemo(() => {
+    const baseTypes = [
+      'Weekly Health Checkup',
+      'Body Composition',
+      'Strength & 1RM',
+      'Movement & Mobility',
+      'Cardiorespiratory',
+      'Health Checkup',
+      'Full Biomechanical Assessment',
+    ];
+    const dynamicTypes = assessments.map((a) => a.type).filter(Boolean);
+    return Array.from(new Set([...baseTypes, ...dynamicTypes]));
+  }, [assessments]);
 
   // Filtered Assessments Calculation
   const filteredAssessments = useMemo(() => {
@@ -256,13 +401,18 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
       toast.error('Please select an athlete.');
       return;
     }
+    const resolvedCycle =
+      sendCheckupCycle === '__custom__'
+        ? customCheckupCycle.trim() || 'Custom Health Checkup'
+        : sendCheckupCycle;
     portalDataService.sendWeeklyHealthCheckupRequest(
       client.id,
       client.name,
       client.memberNumber,
-      sendInstructions
+      sendInstructions,
+      resolvedCycle
     );
-    toast.success(`Weekly Health Checkup Form sent to ${client.name}! They can now complete it on their portal.`);
+    toast.success(`${resolvedCycle} sent to ${client.name}! They can now complete it on their portal.`);
     setIsSendCheckupModalOpen(false);
     loadData();
   };
@@ -338,13 +488,13 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
           }`}
         >
           <span>Incoming Health Checkups</span>
-          {incomingHealthRequests.length > 0 && (
+          {pendingIncomingCount > 0 && (
             <span
               className={`h-4 min-w-4 px-1.5 inline-flex items-center justify-center rounded-full text-[10px] font-bold leading-none ${
                 activeTab === 'requests' ? 'bg-white text-black' : 'bg-[#f97316] text-white'
               }`}
             >
-              {incomingHealthRequests.length}
+              {pendingIncomingCount}
             </span>
           )}
         </button>
@@ -394,12 +544,11 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
                   className="bg-black/50 border border-white/10 rounded-xl px-3 h-9 text-xs text-white font-medium focus:outline-none focus:border-[#f97316]"
                 >
                   <option value="all">All Assessment Types</option>
-                  <option value="Body Composition">Body Composition</option>
-                  <option value="Strength & 1RM">Strength & 1RM</option>
-                  <option value="Movement & Mobility">Movement & Mobility</option>
-                  <option value="Cardiorespiratory">Cardiorespiratory</option>
-                  <option value="Health Checkup">Health Checkup</option>
-                  <option value="Full Biomechanical Assessment">Full Biomechanical Assessment</option>
+                  {availableAssessmentTypes.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -592,30 +741,60 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
                 These requests are submitted directly by members through the Client Portal's Health & Movement Assessment form.
               </p>
             </div>
-            <span className="text-xs text-emerald-400 font-semibold bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-              Live Client Portal Sync
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center p-1 bg-black/50 border border-white/10 rounded-xl">
+                {[
+                  { id: 'all' as const, label: `All (${incomingHealthRequests.length})` },
+                  { id: 'pending' as const, label: `Pending (${pendingIncomingCount})` },
+                  {
+                    id: 'completed' as const,
+                    label: `Completed (${incomingHealthRequests.filter((r) => r.status === 'Completed').length})`,
+                  },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setRequestStatusFilter(f.id)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      requestStatusFilter === f.id
+                        ? 'bg-[#f97316] text-black'
+                        : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-emerald-400 font-semibold bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
+                Live Client Portal Sync
+              </span>
+            </div>
           </div>
 
-          {incomingHealthRequests.length === 0 ? (
+          {filteredIncomingRequests.length === 0 ? (
             <div className="bg-[#121217] border border-white/10 rounded-3xl p-12 text-center text-zinc-500 space-y-2">
               <Stethoscope className="w-10 h-10 text-zinc-600 mx-auto" />
-              <h3 className="text-white font-bold text-sm">No Pending Assessment Requests</h3>
+              <h3 className="text-white font-bold text-sm">
+                {requestStatusFilter === 'completed'
+                  ? 'No Completed Assessments Yet'
+                  : 'No Pending Assessment Requests'}
+              </h3>
               <p className="text-xs">
                 When members book health checkups from their portal, they will automatically populate here.
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {incomingHealthRequests.map((req) => {
+              {filteredIncomingRequests.map((req) => {
                 const clientName = req.details['Client Name'] || 'Alex Morgan';
                 const memberNum = req.details['Member Number'] || 'FC-84920';
                 const requestedType =
                   req.details['Assessment Type'] || 'Full Biomechanical Assessment';
-                const prefDate = req.details['Preferred Date'] || 'Upcoming';
-                const prefSlot = req.details['Preferred Time Slot'] || 'Morning';
-                const goal = req.details['Fitness Goal'] || 'General Fitness';
+                const prefDate = req.details['Preferred Date'] || req.details['Scheduled Date'] || 'Upcoming';
+                const prefSlot = req.details['Preferred Time Slot'] || req.details['Time Window'] || 'Morning';
+                const goal = req.details['Fitness Goal'] || req.details['Primary Fitness Goal'] || 'General Fitness';
                 const injury = req.details['Injury / Pain Status'] || req.details['Focus Area'] || 'None reported';
+                const isCompleted = req.status === 'Completed';
 
                 return (
                   <div
@@ -689,33 +868,64 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
                         View Full Profile
                       </button>
 
-                      <div className="flex items-center gap-2">
-                        {req.status === 'Submitted' && (
-                          <button
-                            onClick={() => handleUpdateReqStatus(req.id, 'Scheduled')}
-                            className="px-3 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 text-xs font-medium cursor-pointer"
-                          >
-                            Mark Scheduled
-                          </button>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {isCompleted ? (
+                          <>
+                            <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1.5">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Completed</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateReqStatus(req.id, 'Scheduled')}
+                              className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white text-xs font-medium cursor-pointer"
+                            >
+                              Mark Incomplete
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            {req.status === 'Submitted' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateReqStatus(req.id, 'Scheduled')}
+                                className="px-3 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 text-xs font-medium cursor-pointer"
+                              >
+                                Mark Scheduled
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateReqStatus(req.id, 'Completed')}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Mark Completed</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const matchedClient = clients.find(
+                                  (c) =>
+                                    c.id === req.userId ||
+                                    c.id === req.details['Client ID'] ||
+                                    c.name.toLowerCase() === clientName.toLowerCase() ||
+                                    c.memberNumber === memberNum
+                                );
+                                handleLaunchProtocolForm(
+                                  requestedType as any,
+                                  matchedClient?.id || req.userId || 'usr-client-01',
+                                  `Assessment initiated from Client Portal Health Checkup #${req.id}. Health status: ${injury}.`,
+                                  req.id
+                                );
+                              }}
+                              className="px-3.5 py-1.5 rounded-lg bg-[#f97316] hover:bg-[#ea580c] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Conduct Assessment</span>
+                            </button>
+                          </>
                         )}
-                        <button
-                          onClick={() => {
-                            const matchedClient = clients.find(
-                              (c) =>
-                                c.name.toLowerCase() === clientName.toLowerCase() ||
-                                c.memberNumber === memberNum
-                            );
-                            handleLaunchProtocolForm(
-                              requestedType as any,
-                              matchedClient?.id || 'usr-client-01',
-                              `Assessment initiated from Client Portal Health Checkup #${req.id}. Health status: ${injury}.`
-                            );
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg bg-[#f97316] hover:bg-[#ea580c] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Conduct Assessment</span>
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -1108,7 +1318,7 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {detailModalAssessment.metrics.map((m, idx) => (
+                    {resolvedDetailMetrics.map((m, idx) => (
                       <tr key={idx} className="text-zinc-300">
                         <td className="py-2.5 px-3 font-medium text-white">{m.name}</td>
                         <td className="py-2.5 px-3 font-semibold text-white">
@@ -1121,7 +1331,13 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
                           {m.change ? (
                             <span
                               className={`font-semibold ${
-                                m.change.startsWith('+') ? 'text-emerald-400' : 'text-amber-400'
+                                m.change.startsWith('+')
+                                  ? 'text-emerald-400'
+                                  : m.change.startsWith('-')
+                                  ? 'text-amber-400'
+                                  : m.change === 'No change'
+                                  ? 'text-zinc-400'
+                                  : 'text-sky-400'
                               }`}
                             >
                               {m.change}
@@ -1238,27 +1454,68 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-white/10 text-xs font-sans">
+            <div className="flex items-center justify-between pt-4 border-t border-white/10 text-xs font-sans gap-2 flex-wrap">
               <button
+                type="button"
                 onClick={() => setSelectedRequestDetails(null)}
                 className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium transition-colors cursor-pointer"
               >
                 Close
               </button>
-              <button
-                onClick={() => {
-                  const req = selectedRequestDetails;
-                  setSelectedRequestDetails(null);
-                  handleLaunchProtocolForm(
-                    (req.details['Assessment Type'] as any) || 'Health Checkup',
-                    'usr-client-01',
-                    `Conducted from Health Request #${req.id}. Focus: ${req.details['Focus Area'] || req.details['Injury / Pain Status'] || 'General'}`
-                  );
-                }}
-                className="px-4 py-2 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-white font-bold uppercase tracking-wider transition-all cursor-pointer"
-              >
-                Conduct Assessment
-              </button>
+              <div className="flex items-center gap-2">
+                {selectedRequestDetails.status === 'Completed' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const reqId = selectedRequestDetails.id;
+                      handleUpdateReqStatus(reqId, 'Scheduled');
+                      setSelectedRequestDetails({ ...selectedRequestDetails, status: 'Scheduled' });
+                    }}
+                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-200 font-bold transition-colors cursor-pointer"
+                  >
+                    Mark Incomplete
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const reqId = selectedRequestDetails.id;
+                        handleUpdateReqStatus(reqId, 'Completed');
+                        setSelectedRequestDetails({ ...selectedRequestDetails, status: 'Completed' });
+                      }}
+                      className="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Mark Completed</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const req = selectedRequestDetails;
+                        setSelectedRequestDetails(null);
+                        const matchedClient =
+                          clients.find(
+                            (c) =>
+                              c.id === req.userId ||
+                              c.id === req.details['Client ID'] ||
+                              c.memberNumber === req.details['Member Number'] ||
+                              c.name === req.details['Client Name']
+                          ) || clients[0];
+                        handleLaunchProtocolForm(
+                          (req.details['Assessment Type'] as any) || 'Health Checkup',
+                          matchedClient?.id || req.userId || 'usr-client-01',
+                          `Conducted from Health Request #${req.id}. Focus: ${req.details['Focus Area'] || req.details['Injury / Pain Status'] || 'General'}`,
+                          req.id
+                        );
+                      }}
+                      className="px-4 py-2 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-white font-bold uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                      Conduct Assessment
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </motion.div>
         </div>
@@ -1317,14 +1574,36 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
 
               <div>
                 <label className="block text-zinc-300 font-semibold mb-1.5">
-                  Checkup Cycle
+                  Checkup Cycle <span className="text-[#f97316]">*</span>
                 </label>
-                <input
-                  type="text"
-                  disabled
-                  value="Weekly Health &amp; Recovery Checkup — Week 4"
-                  className="w-full bg-black/40 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-zinc-400"
-                />
+                <select
+                  value={sendCheckupCycle}
+                  onChange={(e) => setSendCheckupCycle(e.target.value)}
+                  className="w-full bg-[#181822] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#f97316]"
+                >
+                  <option value="Weekly Health & Recovery Checkup — Week 1">Weekly Health &amp; Recovery Checkup — Week 1</option>
+                  <option value="Weekly Health & Recovery Checkup — Week 2">Weekly Health &amp; Recovery Checkup — Week 2</option>
+                  <option value="Weekly Health & Recovery Checkup — Week 3">Weekly Health &amp; Recovery Checkup — Week 3</option>
+                  <option value="Weekly Health & Recovery Checkup — Week 4">Weekly Health &amp; Recovery Checkup — Week 4</option>
+                  <option value="Weekly Health & Recovery Checkup — Week 5">Weekly Health &amp; Recovery Checkup — Week 5</option>
+                  <option value="Weekly Health & Recovery Checkup — Week 6">Weekly Health &amp; Recovery Checkup — Week 6</option>
+                  <option value="Weekly Health & Recovery Checkup — Week 7">Weekly Health &amp; Recovery Checkup — Week 7</option>
+                  <option value="Weekly Health & Recovery Checkup — Week 8">Weekly Health &amp; Recovery Checkup — Week 8</option>
+                  <option value="Bi-Weekly Progress & Readiness Check">Bi-Weekly Progress &amp; Readiness Check</option>
+                  <option value="Deload & Joint Recovery Audit">Deload &amp; Joint Recovery Audit</option>
+                  <option value="Monthly Biomechanical Check-In">Monthly Biomechanical Check-In</option>
+                  <option value="__custom__">Custom Cycle...</option>
+                </select>
+                {sendCheckupCycle === '__custom__' && (
+                  <input
+                    type="text"
+                    required
+                    value={customCheckupCycle}
+                    onChange={(e) => setCustomCheckupCycle(e.target.value)}
+                    placeholder="Enter custom checkup cycle name..."
+                    className="mt-2 w-full bg-[#181822] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#f97316]"
+                  />
+                )}
               </div>
 
               <div>

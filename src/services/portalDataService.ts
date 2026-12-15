@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import type {
   Workout,
   Booking,
@@ -17,8 +18,11 @@ import type {
   TrainerConversation,
   TrainerMessage,
   CoachingNoteItem,
+  CoachOption,
+  ClientAssessmentSummary,
 } from '../types/portal';
-import { authService, DEMO_CLIENT, DEMO_TRAINER } from './authService';
+import { authService, DEMO_CLIENT, DEMO_TRAINER, SESSION_RESET_EVENT } from './authService';
+import { apiClient } from './apiClient';
 import type { User } from '../types/auth';
 import {
   DEMO_TRAINER_PLAN,
@@ -31,281 +35,44 @@ import {
   INITIAL_WORKOUT_TEMPLATES,
 } from './trainerSeedData';
 
-const STORAGE_KEY_ASSIGNED_PLANS = 'fitclub_portal_assigned_plans';
-const STORAGE_KEY_WORKOUT_HISTORY = 'fitclub_portal_workout_history';
-const STORAGE_KEY_WORKOUT = 'fitclub_portal_today_workout';
-const STORAGE_KEY_BOOKINGS = 'fitclub_portal_bookings';
-const STORAGE_KEY_CLASSES = 'fitclub_portal_classes';
-const STORAGE_KEY_ATTENDANCE = 'fitclub_portal_attendance';
-const STORAGE_KEY_MEMBERSHIP = 'fitclub_portal_membership';
-const STORAGE_KEY_PAYMENTS = 'fitclub_portal_payments';
-const STORAGE_KEY_REQUESTS = 'fitclub_portal_service_requests';
-const STORAGE_KEY_TICKETS = 'fitclub_portal_issue_tickets';
-const STORAGE_KEY_NOTIFS = 'fitclub_portal_notifications';
-
-// Trainer Portal Storage Keys
-const STORAGE_KEY_TRAINER_CLIENTS = 'fitclub_trainer_clients';
-const STORAGE_KEY_TRAINER_SESSIONS = 'fitclub_trainer_sessions';
-const STORAGE_KEY_TRAINER_ASSESSMENTS = 'fitclub_trainer_assessments';
-const STORAGE_KEY_TRAINER_FOLLOWUPS = 'fitclub_trainer_followups';
-const STORAGE_KEY_TRAINER_CONVERSATIONS = 'fitclub_trainer_conversations';
-const STORAGE_KEY_TRAINER_MESSAGES = 'fitclub_trainer_messages';
-const STORAGE_KEY_WORKOUT_TEMPLATES = 'fitclub_trainer_templates';
-
-// =========================================================================
-// Re-export DEMO_TRAINER_PLAN from trainerSeedData (prevents circular dependency)
 export { DEMO_TRAINER_PLAN } from './trainerSeedData';
 
-const INITIAL_WORKOUT_HISTORY: WorkoutHistoryRecord[] = [
+const DEFAULT_COACHES: CoachOption[] = [
   {
-    id: 'hist-1',
-    planId: 'plan-fc-84920-01',
-    dayNumber: 2,
-    date: 'Yesterday, 5:45 PM',
-    name: 'Lower Body Quad & Glute Power',
-    duration: '58 mins',
-    exercisesCount: 4,
-    tonnage: '14,820 lbs Total Volume',
-    status: 'Completed',
-    trainerName: 'Coach Marcus Vance',
-    memberNotes: 'Felt solid on back squats, depth verified by mirror.',
+    id: 'tr-marcus',
+    name: 'Coach Marcus Vance',
+    specialization: 'Strength & Hypertrophy, Biomechanical Optimization',
+    branchId: 'br-downtown',
+    branchName: 'Downtown Metro Flagship',
+    status: 'On Duty',
   },
   {
-    id: 'hist-2',
-    planId: 'plan-fc-84920-01',
-    dayNumber: 3,
-    date: 'Oct 28, 2026, 6:00 PM',
-    name: 'Posterior Chain Deadlift & Lat Focus',
-    duration: '52 mins',
-    exercisesCount: 4,
-    tonnage: '16,200 lbs Total Volume',
-    status: 'Completed',
-    trainerName: 'Coach Marcus Vance',
-    memberNotes: 'Trap bar felt smooth; grip strength held for all sets.',
+    id: 'tr-ryan',
+    name: 'Coach Ryan Blake',
+    specialization: 'Functional Strength, Turf Conditioning & Mobility',
+    branchId: 'br-downtown',
+    branchName: 'Downtown Metro Flagship',
+    status: 'On Duty',
   },
   {
-    id: 'hist-3',
-    planId: 'plan-fc-84920-01',
-    dayNumber: 5,
-    date: 'Oct 26, 2026, 7:15 AM',
-    name: 'Mobility & Active Recovery Flow',
-    duration: '45 mins',
-    exercisesCount: 2,
-    tonnage: 'Bodyweight',
-    status: 'Completed',
-    trainerName: 'Coach Marcus Vance',
-    memberNotes: 'Hip capsule tightness relieved after 90/90 cycles.',
+    id: 'tr-sarah',
+    name: 'Coach Sarah Lin',
+    specialization: 'Olympic Weightlifting & Athletic Performance',
+    branchId: 'br-olympic',
+    branchName: 'Olympic District Hub',
+    status: 'On Duty',
+  },
+  {
+    id: 'tr-david',
+    name: 'Coach David Chen',
+    specialization: 'Conditioning, VO2 Max Protocols & Speed Development',
+    branchId: 'br-olympic',
+    branchName: 'Olympic District Hub',
+    status: 'On Duty',
   },
 ];
 
-// Initial Seed Data for client Alex Morgan execution
-const INITIAL_TODAY_WORKOUT: Workout = {
-  id: 'wkt-today-01',
-  planId: 'plan-fc-84920-01',
-  planVersion: 1,
-  dayNumber: 1,
-  title: 'Upper Body Hypertrophy & Core Stability',
-  category: 'Strength & Hypertrophy',
-  targetArea: 'Chest, Delts, Triceps & Anterior Core',
-  estimatedDuration: '55 Mins',
-  difficulty: 'Intermediate',
-  status: 'In Progress',
-  progressPercent: 35,
-  trainerNotes: 'Focus on 3-second eccentric tempo on the flat bench. Maintain intra-abdominal brace throughout hanging knee raises.',
-  trainerName: 'Coach Marcus Vance',
-  trainerId: 'tr-marcus',
-  isRestDay: false,
-  exercises: [
-    {
-      id: 'ex-1',
-      order: 1,
-      name: 'Barbell Flat Bench Press',
-      targetMuscle: 'Pectoralis Major & Anterior Deltoid',
-      thumbnail: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&w=600&q=80',
-      instructions: 'Plant feet flat, pinch shoulder blades into the bench, lower under strict control to mid-sternum, explode up.',
-      trainerNotes: 'Touch chest softly; do not bounce the bar off sternum.',
-      restSeconds: 90,
-      prescribedSets: [
-        { setNumber: 1, prescribedReps: '10', prescribedWeight: '135 lbs', loggedReps: 10, loggedWeight: 135, completed: true },
-        { setNumber: 2, prescribedReps: '8', prescribedWeight: '155 lbs', loggedReps: 8, loggedWeight: 155, completed: true },
-        { setNumber: 3, prescribedReps: '6', prescribedWeight: '175 lbs', loggedReps: 6, loggedWeight: 175, completed: false },
-        { setNumber: 4, prescribedReps: '6', prescribedWeight: '175 lbs', completed: false },
-      ],
-    },
-    {
-      id: 'ex-2',
-      order: 2,
-      name: 'Incline Dumbbell Chest Press',
-      targetMuscle: 'Clavicular Head (Upper Chest)',
-      thumbnail: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?auto=format&fit=crop&w=600&q=80',
-      instructions: 'Set bench to 30 degrees. Keep elbows tucked at 45 degrees relative to torso to avoid shoulder impingement.',
-      trainerNotes: 'Full stretch at bottom, squeeze upper chest at lockout.',
-      restSeconds: 75,
-      prescribedSets: [
-        { setNumber: 1, prescribedReps: '10', prescribedWeight: '60 lbs', completed: false },
-        { setNumber: 2, prescribedReps: '10', prescribedWeight: '65 lbs', completed: false },
-        { setNumber: 3, prescribedReps: '8', prescribedWeight: '70 lbs', completed: false },
-      ],
-    },
-    {
-      id: 'ex-3',
-      order: 3,
-      name: 'Cable Lateral Raise (Dual Pulley)',
-      targetMuscle: 'Lateral Deltoids',
-      thumbnail: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?auto=format&fit=crop&w=600&q=80',
-      instructions: 'Cross cables behind body, lead with elbows, pause for 1 second at shoulder height before descending.',
-      trainerNotes: 'Strict 2-second negative; no hip sway.',
-      restSeconds: 60,
-      prescribedSets: [
-        { setNumber: 1, prescribedReps: '12', prescribedWeight: '15 lbs', completed: false },
-        { setNumber: 2, prescribedReps: '12', prescribedWeight: '15 lbs', completed: false },
-        { setNumber: 3, prescribedReps: '15', prescribedWeight: '12.5 lbs', completed: false },
-      ],
-    },
-    {
-      id: 'ex-4',
-      order: 4,
-      name: 'Parallel Bar Weighted Dips',
-      targetMuscle: 'Triceps Brachii & Lower Chest',
-      thumbnail: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=600&q=80',
-      instructions: 'Slight forward torso lean, descend until upper arm is parallel with the ground, press back through palms.',
-      trainerNotes: 'Keep shoulders packed down; avoid shrug at bottom.',
-      restSeconds: 90,
-      prescribedSets: [
-        { setNumber: 1, prescribedReps: '8', prescribedWeight: 'Bodyweight', completed: false },
-        { setNumber: 2, prescribedReps: '8', prescribedWeight: '+15 lbs', completed: false },
-        { setNumber: 3, prescribedReps: '8', prescribedWeight: '+20 lbs', completed: false },
-      ],
-    },
-    {
-      id: 'ex-5',
-      order: 5,
-      name: 'Hanging Knee-to-Chest Raises',
-      targetMuscle: 'Rectus Abdominis & Hip Flexors',
-      thumbnail: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=600&q=80',
-      instructions: 'Hang from pull-up bar, rotate pelvis up and tuck knees to chest without swinging. Control the descent.',
-      trainerNotes: 'Initiate with posterior pelvic tilt.',
-      restSeconds: 60,
-      prescribedSets: [
-        { setNumber: 1, prescribedReps: '15', prescribedWeight: 'Bodyweight', completed: false },
-        { setNumber: 2, prescribedReps: '15', prescribedWeight: 'Bodyweight', completed: false },
-        { setNumber: 3, prescribedReps: '12', prescribedWeight: 'Bodyweight', completed: false },
-      ],
-    },
-  ],
-};
-
-const INITIAL_BOOKINGS: Booking[] = [
-  {
-    id: 'bk-101',
-    sessionTitle: '1-on-1 Biomechanics & Squat Peaking',
-    type: 'Personal Coaching',
-    date: 'Tomorrow, Oct 31',
-    startTime: '08:30 AM',
-    endTime: '09:30 AM',
-    trainerName: 'Coach Marcus Vance',
-    location: 'Bay 4 — Olympic Lifting Platform',
-    status: 'Confirmed',
-    canCancel: true,
-  },
-  {
-    id: 'bk-102',
-    sessionTitle: 'Morning Squad Turf Conditioning',
-    type: 'Group Class',
-    date: 'Friday, Nov 02',
-    startTime: '06:00 AM',
-    endTime: '06:50 AM',
-    trainerName: 'Coach Ryan Peters',
-    location: '50-Yard Indoor Turf Track',
-    status: 'Confirmed',
-    canCancel: true,
-  },
-  {
-    id: 'bk-103',
-    sessionTitle: 'Infrared Sauna & Recovery Suite',
-    type: 'Specialist Assessment',
-    date: 'Sunday, Nov 04',
-    startTime: '10:00 AM',
-    endTime: '10:45 AM',
-    trainerName: 'Recovery Attendant',
-    location: 'Cabin 2 — Athlete Lounge',
-    status: 'Confirmed',
-    canCancel: true,
-  },
-];
-
-const INITIAL_CLASSES: ClassSession[] = [
-  {
-    id: 'cls-1',
-    title: 'Morning Squad Turf Conditioning',
-    type: 'Cardio & Agility',
-    trainerName: 'Coach Ryan Peters',
-    date: 'Friday, Nov 02',
-    startTime: '06:00 AM',
-    endTime: '06:50 AM',
-    location: 'Indoor Turf Track',
-    spotsTotal: 16,
-    spotsRemaining: 3,
-    description: 'High-intensity intervals combining prowler sled pushes, kettlebells, and turf sprints.',
-    difficulty: 'All Levels',
-    isBooked: true,
-  },
-  {
-    id: 'cls-2',
-    title: 'Olympic Weightlifting Technical Lab',
-    type: 'Strength & Skill',
-    trainerName: 'Coach Elena Rostova',
-    date: 'Saturday, Nov 03',
-    startTime: '09:00 AM',
-    endTime: '10:30 AM',
-    location: 'Olympic Platform Wing',
-    spotsTotal: 8,
-    spotsRemaining: 2,
-    description: 'Deep dive into snatch turnover mechanics and clean & jerk barbell trajectory using calibrated bumper plates.',
-    difficulty: 'Intermediate / Advanced',
-    isBooked: false,
-  },
-  {
-    id: 'cls-3',
-    title: 'Barbell Strength Protocol (Squat & Bench)',
-    type: 'Hypertrophy & Strength',
-    trainerName: 'Coach Marcus Vance',
-    date: 'Monday, Nov 05',
-    startTime: '05:30 PM',
-    endTime: '06:30 PM',
-    location: 'Main Lifting Floor',
-    spotsTotal: 12,
-    spotsRemaining: 5,
-    description: 'Structured progressive overload focusing on compound barbell lifting and eccentric control.',
-    difficulty: 'Intermediate',
-    isBooked: false,
-  },
-  {
-    id: 'cls-4',
-    title: 'Joint Longevity & Fascial Mobility Flow',
-    type: 'Mobility & Recovery',
-    trainerName: 'Coach Sarah Miller',
-    date: 'Tuesday, Nov 06',
-    startTime: '07:00 AM',
-    endTime: '07:45 AM',
-    location: 'Studio 2',
-    spotsTotal: 20,
-    spotsRemaining: 9,
-    description: 'Restorative hip, thoracic, and ankle mobility designed to counteract desk posture and optimize lifting mechanics.',
-    difficulty: 'All Levels',
-    isBooked: false,
-  },
-];
-
-const INITIAL_ATTENDANCE: AttendanceRecord[] = [
-  { id: 'att-1', date: 'Oct 28, 2026', time: '06:45 PM', type: 'Facility Check-in', location: 'Turnstile A', status: 'Attended' },
-  { id: 'att-2', date: 'Oct 26, 2026', time: '08:15 AM', type: 'Personal Training', location: 'Bay 3', status: 'Attended' },
-  { id: 'att-3', date: 'Oct 24, 2026', time: '06:00 AM', type: 'Class Attendance', location: 'Turf Track', status: 'Attended' },
-  { id: 'att-4', date: 'Oct 22, 2026', time: '07:10 PM', type: 'Facility Check-in', location: 'Turnstile B', status: 'Attended' },
-  { id: 'att-5', date: 'Oct 19, 2026', time: '05:30 PM', type: 'Facility Check-in', location: 'Turnstile A', status: 'Attended' },
-];
-
-const INITIAL_MEMBERSHIP: MembershipRecord = {
+const DEFAULT_MEMBERSHIP: MembershipRecord = {
   id: 'mem-84920',
   memberNumber: 'FC-84920',
   planName: 'Elite Coaching & Recovery Plan',
@@ -318,196 +85,308 @@ const INITIAL_MEMBERSHIP: MembershipRecord = {
   billingCycle: 'Annual Membership (Monthly Autopay)',
   benefits: [
     '24/7 Unlimited Facility Access across all locations',
-    'Dedicated 1-on-1 Biomechanics Coach (Marcus Vance)',
+    'Dedicated 1-on-1 Biomechanics Coach',
     'Full access to Olympic Lifting platforms & calibrated plates',
     'Infrared Sauna & Recovery Suite (4 sessions/month)',
-    'Unlimited squad conditioning and specialty masterclasses',
-    'Quarterly full-body 3D biomechanics & posture reassessment',
   ],
   accessRestrictions: 'Full 24/7 Keycard & Mobile QR Access with zero peak-hour lockout.',
   pausePolicy: {
     maxDaysPerYear: 60,
     noticeDaysRequired: 7,
     fee: '$0 (Complimentary on Elite Plan)',
-    description: 'Members may freeze their membership for up to 60 days per calendar year for medical, travel, or work relocation reasons. 7 days advance notice required.',
+    description:
+      'Members may freeze their membership for up to 60 days per calendar year for medical, travel, or work relocation reasons. 7 days advance notice required.',
   },
   cancellationPolicy: {
     noticePeriodDays: 30,
-    description: 'Standard 30-day written cancellation notice. No exit penalties after the initial 3-month commitment period.',
+    description:
+      'Standard 30-day written cancellation notice. No exit penalties after the initial 3-month commitment period.',
   },
 };
 
-const INITIAL_PAYMENTS: PaymentReceipt[] = [
-  { id: 'inv-1092', invoiceNumber: 'INV-2026-1092', date: 'Oct 15, 2026', description: 'Monthly Elite Membership Dues', amount: '$189.00', paymentMethod: 'Visa •••• 4242', status: 'Paid' },
-  { id: 'inv-1081', invoiceNumber: 'INV-2026-1081', date: 'Sep 15, 2026', description: 'Monthly Elite Membership Dues', amount: '$189.00', paymentMethod: 'Visa •••• 4242', status: 'Paid' },
-  { id: 'inv-1070', invoiceNumber: 'INV-2026-1070', date: 'Aug 15, 2026', description: 'Monthly Elite Membership Dues', amount: '$189.00', paymentMethod: 'Visa •••• 4242', status: 'Paid' },
-  { id: 'inv-1059', invoiceNumber: 'INV-2026-1059', date: 'Jul 15, 2026', description: 'Monthly Elite Membership Dues', amount: '$189.00', paymentMethod: 'Visa •••• 4242', status: 'Paid' },
-];
+function deepClone<T>(val: T): T {
+  return JSON.parse(JSON.stringify(val));
+}
 
-const INITIAL_SERVICE_REQUESTS: ServiceRequest[] = [
-  {
-    id: 'req-301',
-    type: 'Health Checkup',
-    subject: 'Quarterly Movement Screen & Ankle Mobility Reassessment',
-    status: 'Scheduled',
-    createdAt: 'Oct 20, 2026',
-    details: {
-      'Client Name': 'Alex Morgan',
-      'Member Number': 'FC-84920',
-      'Assessment Type': 'Movement & Postural Screening',
-      'Preferred Date': 'Nov 12, 2026',
-      'Focus Area': 'Ankle dorsiflexion and deep squat stability',
-      'Assigned Specialist': 'Dr. Aris Vance, PT',
-    },
-    staffNotesVisibleToMember: 'Screening confirmed for Nov 12 at 10:00 AM in the Biomechanics Bay. Please wear lifting shoes and gym attire.',
-  },
-  {
-    id: 'req-302',
-    type: 'Health Checkup',
-    subject: 'Annual Full Biomechanical Assessment & Postural Checkup',
-    status: 'Submitted',
-    createdAt: 'Oct 28, 2026',
-    details: {
-      'Client Name': 'Alex Morgan',
-      'Member Number': 'FC-84920',
-      'Assessment Type': 'Full Biomechanical Assessment',
-      'Preferred Date': 'Nov 05, 2026',
-      'Preferred Time Slot': 'Morning (07:00 AM - 09:00 AM)',
-      'Fitness Goal': 'Strength & Hypertrophy',
-      'Injury / Pain Status': 'Minor right shoulder tightness during heavy overhead press',
-    },
-  },
-];
+function parseFirstNumber(raw: string | number | undefined): number {
+  if (raw === undefined || raw === null) return 0;
+  if (typeof raw === 'number') return raw;
+  const match = String(raw).match(/\d+(?:\.\d+)?/);
+  return match ? parseFloat(match[0]) : 0;
+}
 
-const INITIAL_ISSUE_TICKETS: IssueTicket[] = [
-  {
-    id: 'TKT-841',
-    equipmentOrLocation: 'Squat Rack #3 — Olympic Platform Wing',
-    qrCode: 'QR-RACK-03',
-    category: 'Broken Equipment',
-    priority: 'Medium',
-    description: 'The right-side safety pin is sticking and requires excessive force to slide into position.',
-    status: 'Resolved',
-    createdAt: 'Oct 14, 2026',
-  },
-];
+interface ClientStoreState {
+  hydrated: boolean;
+  assignedPlan: TrainerAssignedWorkoutPlan | null;
+  todayWorkout: Workout | null;
+  workoutHistory: WorkoutHistoryRecord[];
+  bookings: Booking[];
+  classes: ClassSession[];
+  attendance: AttendanceRecord[];
+  membership: MembershipRecord;
+  payments: PaymentReceipt[];
+  serviceRequests: ServiceRequest[];
+  issueTickets: IssueTicket[];
+  notifications: NotificationItem[];
+  coaches: CoachOption[];
+  publicCoachingNotes: CoachingNoteItem[];
+  assessments: ClientAssessmentSummary[];
+}
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'notif-1',
-    title: 'Session Reminder: Tomorrow at 8:30 AM',
-    message: 'Your 1-on-1 Biomechanics coaching session with Coach Marcus is confirmed in Bay 4.',
-    category: 'booking',
-    timestamp: '2 hours ago',
-    read: false,
-    actionUrl: '/portal/client/schedule',
-  },
-  {
-    id: 'notif-2',
-    title: 'Workout Program Assigned',
-    message: 'Coach Marcus updated your Upper Body Hypertrophy routine with new tempo cues.',
-    category: 'workout',
-    timestamp: 'Yesterday',
-    read: false,
-    actionUrl: '/portal/client/fitness',
-  },
-  {
-    id: 'notif-3',
-    title: 'Membership Payment Confirmed',
-    message: 'Your monthly dues of $189.00 were processed successfully. Invoice #INV-2026-1092 is ready.',
-    category: 'membership',
-    timestamp: 'Oct 15, 2026',
-    read: true,
-    actionUrl: '/portal/client/membership',
-  },
-  {
-    id: 'notif-4',
-    title: 'Equipment Maintenance Resolved',
-    message: 'Ticket #TKT-841 (Squat Rack #3 safety pin) has been serviced and lubricated.',
-    category: 'ticket',
-    timestamp: 'Oct 16, 2026',
-    read: true,
-    actionUrl: '/portal/client/member-services',
-  },
-];
+interface TrainerStoreState {
+  hydrated: boolean;
+  clients: TrainerClientRecord[];
+  sessions: TrainerScheduleSession[];
+  assignedPlans: TrainerAssignedWorkoutPlan[];
+  templates: TrainerAssignedWorkoutPlan[];
+  assessments: AssessmentRecord[];
+  followUps: FollowUpTask[];
+  serviceRequests: ServiceRequest[];
+  clientWorkoutHistory: Record<string, WorkoutHistoryRecord[]>;
+  notifications: NotificationItem[];
+  conversations: TrainerConversation[];
+  messages: Record<string, TrainerMessage[]>;
+}
+
+function createInitialClientState(): ClientStoreState {
+  return {
+    hydrated: false,
+    assignedPlan: null,
+    todayWorkout: null,
+    workoutHistory: [],
+    bookings: [],
+    classes: [],
+    attendance: [],
+    membership: deepClone(DEFAULT_MEMBERSHIP),
+    payments: [],
+    serviceRequests: [],
+    issueTickets: [],
+    notifications: [],
+    coaches: deepClone(DEFAULT_COACHES),
+    publicCoachingNotes: [],
+    assessments: [],
+  };
+}
+
+function createInitialTrainerState(): TrainerStoreState {
+  return {
+    hydrated: false,
+    clients: deepClone(INITIAL_TRAINER_CLIENTS),
+    sessions: deepClone(INITIAL_TRAINER_SESSIONS),
+    assignedPlans: [deepClone(DEMO_TRAINER_PLAN)],
+    templates: deepClone(INITIAL_WORKOUT_TEMPLATES),
+    assessments: deepClone(INITIAL_ASSESSMENTS),
+    followUps: deepClone(INITIAL_FOLLOW_UPS),
+    serviceRequests: [],
+    clientWorkoutHistory: {},
+    notifications: [],
+    conversations: deepClone(INITIAL_TRAINER_CONVERSATIONS),
+    messages: deepClone(INITIAL_TRAINER_MESSAGES),
+  };
+}
 
 class PortalDataService {
-  private getStorage<T>(key: string, fallback: T): T {
-    if (typeof window === 'undefined') return fallback;
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch {
-      return fallback;
+  private listeners: Array<() => void> = [];
+  private isHydratingClient = false;
+  private isHydratingTrainer = false;
+  private clientState: ClientStoreState = createInitialClientState();
+  private trainerState: TrainerStoreState = createInitialTrainerState();
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener(SESSION_RESET_EVENT, () => {
+        this.resetStore();
+      });
     }
   }
 
-  private setStorage<T>(key: string, data: T): void {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch (e) {
-      console.error('Storage error for ' + key, e);
+  public resetStore(): void {
+    this.clientState = createInitialClientState();
+    this.trainerState = createInitialTrainerState();
+    this.notifyListeners();
+  }
+
+  public subscribe(callback: () => void): () => void {
+    this.listeners.push(callback);
+    return () => {
+      this.listeners = this.listeners.filter((l) => l !== callback);
+    };
+  }
+
+  private notifyListeners(): void {
+    this.listeners.forEach((cb) => cb());
+  }
+
+  private handleSyncError(actionLabel: string, err: unknown, rehydrateRole?: 'CLIENT' | 'TRAINER'): void {
+    const msg = err instanceof Error ? err.message : `Failed to ${actionLabel}`;
+    console.error(`[PortalDataService] ${actionLabel} failed:`, err);
+    toast.error(msg);
+    if (rehydrateRole === 'CLIENT') {
+      void this.hydrateClientPortal();
+    } else if (rehydrateRole === 'TRAINER') {
+      void this.hydrateTrainerPortal();
     }
   }
 
-  // --- Trainer Assigned Workout Plans (Single Source of Truth) ---
+  // =========================================================================
+  // HYDRATION (Single Source of Truth from FastAPI SQLite DB)
+  // =========================================================================
+
+  public async hydrateClientPortal(): Promise<void> {
+    if (typeof window === 'undefined' || this.isHydratingClient || !authService.isClient()) return;
+    this.isHydratingClient = true;
+    try {
+      const data = await apiClient.get<{
+        assignedPlan: TrainerAssignedWorkoutPlan | null;
+        todayWorkout: Workout | null;
+        workoutHistory: WorkoutHistoryRecord[];
+        bookings: Booking[];
+        classes: ClassSession[];
+        attendance: AttendanceRecord[];
+        membership: MembershipRecord;
+        payments: PaymentReceipt[];
+        serviceRequests: ServiceRequest[];
+        issueTickets: IssueTicket[];
+        notifications: NotificationItem[];
+        coaches?: CoachOption[];
+        publicCoachingNotes?: CoachingNoteItem[];
+        assessments?: ClientAssessmentSummary[];
+      }>('/api/client/bootstrap');
+
+      this.clientState = {
+        hydrated: true,
+        assignedPlan: data.assignedPlan ?? null,
+        todayWorkout: data.todayWorkout ?? null,
+        workoutHistory: Array.isArray(data.workoutHistory) ? data.workoutHistory : [],
+        bookings: Array.isArray(data.bookings) ? data.bookings : [],
+        classes: Array.isArray(data.classes) ? data.classes : [],
+        attendance: Array.isArray(data.attendance) ? data.attendance : [],
+        membership: data.membership || deepClone(DEFAULT_MEMBERSHIP),
+        payments: Array.isArray(data.payments) ? data.payments : [],
+        serviceRequests: Array.isArray(data.serviceRequests) ? data.serviceRequests : [],
+        issueTickets: Array.isArray(data.issueTickets) ? data.issueTickets : [],
+        notifications: Array.isArray(data.notifications) ? data.notifications : [],
+        coaches: Array.isArray(data.coaches) && data.coaches.length > 0 ? data.coaches : deepClone(DEFAULT_COACHES),
+        publicCoachingNotes: Array.isArray(data.publicCoachingNotes) ? data.publicCoachingNotes : [],
+        assessments: Array.isArray(data.assessments) ? data.assessments : [],
+      };
+      this.notifyListeners();
+    } catch (err) {
+      console.error('[PortalDataService] Client bootstrap failed:', err);
+    } finally {
+      this.isHydratingClient = false;
+    }
+  }
+
+  public async hydrateTrainerPortal(): Promise<void> {
+    if (typeof window === 'undefined' || this.isHydratingTrainer || !authService.isTrainer()) return;
+    this.isHydratingTrainer = true;
+    try {
+      const data = await apiClient.get<{
+        clients: TrainerClientRecord[];
+        sessions: TrainerScheduleSession[];
+        plans: TrainerAssignedWorkoutPlan[];
+        assessments: AssessmentRecord[];
+        followUps: FollowUpTask[];
+        serviceRequests: ServiceRequest[];
+        clientWorkoutHistory?: Record<string, WorkoutHistoryRecord[]>;
+        notifications?: NotificationItem[];
+      }>('/api/trainer/bootstrap');
+
+      const allPlans = Array.isArray(data.plans) ? data.plans : [];
+      const assigned = allPlans.filter((p) => !!p.clientUserId && p.clientName !== 'Template Library');
+      const templates = allPlans.filter((p) => !p.clientUserId || p.clientName === 'Template Library');
+
+      this.trainerState = {
+        ...this.trainerState,
+        hydrated: true,
+        clients: Array.isArray(data.clients) ? data.clients : [],
+        sessions: Array.isArray(data.sessions) ? data.sessions : [],
+        assignedPlans: assigned,
+        templates,
+        assessments: Array.isArray(data.assessments) ? data.assessments : [],
+        followUps: Array.isArray(data.followUps) ? data.followUps : [],
+        serviceRequests: Array.isArray(data.serviceRequests) ? data.serviceRequests : [],
+        clientWorkoutHistory: data.clientWorkoutHistory || {},
+        notifications: Array.isArray(data.notifications) ? data.notifications : [],
+      };
+      this.notifyListeners();
+    } catch (err) {
+      console.error('[PortalDataService] Trainer bootstrap failed:', err);
+    } finally {
+      this.isHydratingTrainer = false;
+    }
+  }
+
+  // =========================================================================
+  // CLIENT PORTAL READERS & MUTATIONS
+  // =========================================================================
+
+  public getCoaches(): CoachOption[] {
+    return this.clientState.coaches;
+  }
+
+  public getPublicCoachingNotes(): CoachingNoteItem[] {
+    return this.clientState.publicCoachingNotes;
+  }
+
+  public getClientAssessments(): ClientAssessmentSummary[] {
+    return this.clientState.assessments;
+  }
+
   public getAssignedPlanForClient(userIdOrMemberNumber?: string): TrainerAssignedWorkoutPlan | null {
-    let userIdentifier = userIdOrMemberNumber;
-    if (!userIdentifier) {
-      const current = authService.getCurrentUser();
-      userIdentifier = current?.id || current?.memberNumber || current?.email;
+    if (authService.isTrainer()) {
+      const target = userIdOrMemberNumber;
+      if (!target) return null;
+      const matches = this.trainerState.assignedPlans
+        .filter(
+          (p) =>
+            p.clientUserId === target ||
+            p.clientMemberNumber.toLowerCase() === target.toLowerCase()
+        )
+        .sort((a, b) => {
+          const rank = (s?: string) => (s === 'Active' ? 0 : s === 'Draft' ? 1 : 2);
+          const diff = rank(a.status) - rank(b.status);
+          return diff !== 0 ? diff : (b.version || 0) - (a.version || 0);
+        });
+      return matches[0] || null;
     }
 
-    if (!userIdentifier) return null;
+    if (this.clientState.hydrated) {
+      return this.clientState.assignedPlan;
+    }
 
-    const storedPlans = this.getStorage<TrainerAssignedWorkoutPlan[]>(STORAGE_KEY_ASSIGNED_PLANS, [DEMO_TRAINER_PLAN]);
-
-    // Check if matching plan exists in stored plans
-    const found = storedPlans.find(
-      p => p.clientUserId === userIdentifier ||
-           p.clientMemberNumber.toLowerCase() === userIdentifier?.toLowerCase() ||
-           p.clientUserId.toLowerCase() === userIdentifier?.toLowerCase() ||
-           (userIdentifier === 'usr-client-01' && p.clientUserId === 'usr-client-01')
-    );
-
-    if (found) return found;
-
-    // Check if authenticated user is Alex Morgan (Demo Client)
     const current = authService.getCurrentUser();
-    if (current && (current.email.toLowerCase() === DEMO_CLIENT.email.toLowerCase() || current.memberNumber === DEMO_CLIENT.memberNumber)) {
+    if (
+      current &&
+      (current.email.toLowerCase() === DEMO_CLIENT.email.toLowerCase() ||
+        current.memberNumber === DEMO_CLIENT.memberNumber)
+    ) {
       return DEMO_TRAINER_PLAN;
     }
-
-    return null;
+    return this.clientState.assignedPlan;
   }
 
   public updateTrainerPlan(updatedPlan: TrainerAssignedWorkoutPlan): void {
-    const plans = this.getStorage<TrainerAssignedWorkoutPlan[]>(STORAGE_KEY_ASSIGNED_PLANS, [DEMO_TRAINER_PLAN]);
-    const idx = plans.findIndex(p => p.id === updatedPlan.id);
-    if (idx >= 0) {
-      plans[idx] = updatedPlan;
-    } else {
-      plans.push(updatedPlan);
-    }
-    this.setStorage(STORAGE_KEY_ASSIGNED_PLANS, plans);
+    this.saveTrainerWorkoutPlan(updatedPlan);
   }
 
   public assignPlanToClient(plan: TrainerAssignedWorkoutPlan): void {
-    this.updateTrainerPlan(plan);
+    this.saveTrainerWorkoutPlan(plan);
   }
 
-  // --- Workouts & Prescribed Sessions ---
   public getTodayPrescribedSession(user?: User | null): Workout | null {
     const targetUser = user || authService.getCurrentUser();
+    if (this.clientState.todayWorkout) {
+      return this.clientState.todayWorkout;
+    }
+
     const plan = this.getAssignedPlanForClient(targetUser?.id || targetUser?.memberNumber);
     if (!plan) return null;
 
-    // Find the prescribed day session marked as today
-    const todaySession = plan.days.find(d => d.isToday) || plan.days[0];
+    const todaySession = plan.days.find((d) => d.isToday) || plan.days[0];
     if (!todaySession) return null;
 
-    // If today is a rest day
     if (todaySession.isRestDay) {
       return {
         id: `rest-day-${plan.id}-${todaySession.dayNumber}`,
@@ -529,36 +408,22 @@ class PortalDataService {
       };
     }
 
-    // Retrieve active execution if stored
-    const storedExecution = this.getStorage<Workout | null>(STORAGE_KEY_WORKOUT, null);
-    if (storedExecution && storedExecution.planId === plan.id && storedExecution.dayNumber === todaySession.dayNumber) {
-      // Ensure title and metadata match trainer prescription strictly
-      storedExecution.title = todaySession.sessionTitle;
-      storedExecution.category = todaySession.category;
-      storedExecution.targetArea = todaySession.targetArea;
-      storedExecution.trainerNotes = todaySession.trainerDayNotes;
-      storedExecution.trainerName = plan.trainerName;
-      storedExecution.trainerId = plan.trainerId;
-      return storedExecution;
-    }
-
-    // Initialize execution record from trainer prescription
-    const initialExecution: Workout = {
+    return {
       id: 'wkt-today-01',
       planId: plan.id,
       planVersion: plan.version,
       dayNumber: todaySession.dayNumber,
-      title: todaySession.sessionTitle, // EXACT MATCH TO TRAINER SPECIFICATION
+      title: todaySession.sessionTitle,
       category: todaySession.category,
       targetArea: todaySession.targetArea,
       estimatedDuration: todaySession.estimatedDuration,
       difficulty: todaySession.difficulty,
-      status: 'In Progress',
-      progressPercent: 35,
+      status: 'Not Started',
+      progressPercent: 0,
       trainerNotes: todaySession.trainerDayNotes,
       trainerName: plan.trainerName,
       trainerId: plan.trainerId,
-      exercises: todaySession.exercises.map((pEx, idx) => ({
+      exercises: todaySession.exercises.map((pEx) => ({
         id: pEx.id,
         order: pEx.order,
         name: pEx.name,
@@ -567,21 +432,15 @@ class PortalDataService {
         instructions: pEx.instructions,
         trainerNotes: pEx.trainerNotes,
         restSeconds: pEx.restSeconds,
-        prescribedSets: pEx.prescribedSets.map((s, sIdx) => ({
+        prescribedSets: pEx.prescribedSets.map((s) => ({
           setNumber: s.setNumber,
           prescribedReps: s.prescribedReps,
           prescribedWeight: s.prescribedWeight,
           targetRpe: s.targetRpe,
-          // Alex demo initial state: sets 1 & 2 completed
-          completed: idx === 0 && (sIdx === 0 || sIdx === 1),
-          loggedReps: idx === 0 && sIdx === 0 ? 10 : idx === 0 && sIdx === 1 ? 8 : undefined,
-          loggedWeight: idx === 0 && sIdx === 0 ? 135 : idx === 0 && sIdx === 1 ? 155 : undefined,
+          completed: false,
         })),
       })),
     };
-
-    this.setStorage(STORAGE_KEY_WORKOUT, initialExecution);
-    return initialExecution;
   }
 
   public getTodayWorkout(): Workout | null {
@@ -595,7 +454,9 @@ class PortalDataService {
     }
     const plan = this.getAssignedPlanForClient();
     if (plan) {
-      const dayMatch = plan.days.find(d => `wkt-day-${d.dayNumber}` === workoutId || d.sessionTitle === workoutId);
+      const dayMatch = plan.days.find(
+        (d) => `wkt-day-${d.dayNumber}` === workoutId || d.sessionTitle === workoutId
+      );
       if (dayMatch) {
         return {
           id: `wkt-day-${dayMatch.dayNumber}`,
@@ -612,7 +473,7 @@ class PortalDataService {
           trainerNotes: dayMatch.trainerDayNotes,
           trainerName: plan.trainerName,
           trainerId: plan.trainerId,
-          exercises: dayMatch.exercises.map(pEx => ({
+          exercises: dayMatch.exercises.map((pEx) => ({
             id: pEx.id,
             order: pEx.order,
             name: pEx.name,
@@ -621,7 +482,7 @@ class PortalDataService {
             instructions: pEx.instructions,
             trainerNotes: pEx.trainerNotes,
             restSeconds: pEx.restSeconds,
-            prescribedSets: pEx.prescribedSets.map(s => ({
+            prescribedSets: pEx.prescribedSets.map((s) => ({
               setNumber: s.setNumber,
               prescribedReps: s.prescribedReps,
               prescribedWeight: s.prescribedWeight,
@@ -641,10 +502,14 @@ class PortalDataService {
     loggedWeight?: number,
     completed?: boolean
   ): Workout {
-    const workout = this.getTodayWorkout() || INITIAL_TODAY_WORKOUT;
-    const ex = workout.exercises.find(e => e.id === exerciseId);
+    const base = this.getTodayWorkout();
+    if (!base) {
+      throw new Error('No active workout session found.');
+    }
+    const workout = deepClone(base);
+    const ex = workout.exercises.find((e) => e.id === exerciseId);
     if (ex) {
-      const set = ex.prescribedSets.find(s => s.setNumber === setNumber);
+      const set = ex.prescribedSets.find((s) => s.setNumber === setNumber);
       if (set) {
         if (loggedReps !== undefined) set.loggedReps = loggedReps;
         if (loggedWeight !== undefined) set.loggedWeight = loggedWeight;
@@ -652,31 +517,62 @@ class PortalDataService {
       }
     }
 
-    // Recalculate completion percentage
     let totalSets = 0;
     let completedSets = 0;
-    workout.exercises.forEach(e => {
-      e.prescribedSets.forEach(s => {
+    workout.exercises.forEach((e) => {
+      e.prescribedSets.forEach((s) => {
         totalSets++;
         if (s.completed) completedSets++;
       });
     });
 
     workout.progressPercent = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
-    if (workout.progressPercent === 100) {
-      workout.status = 'Completed';
-    } else if (workout.progressPercent > 0) {
-      workout.status = 'In Progress';
-    } else {
-      workout.status = 'Not Started';
-    }
+    workout.status =
+      workout.progressPercent === 100
+        ? 'Completed'
+        : workout.progressPercent > 0
+        ? 'In Progress'
+        : 'Not Started';
 
-    this.setStorage(STORAGE_KEY_WORKOUT, workout);
+    this.clientState.todayWorkout = workout;
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .patch<{ workout: Workout }>(`/api/client/workouts/${workout.id}`, {
+          exercises: workout.exercises,
+          status: workout.status,
+          progressPercent: workout.progressPercent,
+        })
+        .then((res) => {
+          if (res?.workout) {
+            this.clientState.todayWorkout = res.workout;
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('save set progress', err, 'CLIENT'));
+    }
     return workout;
   }
 
   public updateWorkout(workout: Workout): Workout {
-    this.setStorage(STORAGE_KEY_WORKOUT, workout);
+    this.clientState.todayWorkout = deepClone(workout);
+    this.notifyListeners();
+    if (authService.isClient()) {
+      void apiClient
+        .patch<{ workout: Workout }>(`/api/client/workouts/${workout.id}`, {
+          exercises: workout.exercises,
+          status: workout.status,
+          progressPercent: workout.progressPercent,
+        })
+        .then((res) => {
+          if (res?.workout) {
+            this.clientState.todayWorkout = res.workout;
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('update workout', err, 'CLIENT'));
+    }
     return workout;
   }
 
@@ -685,93 +581,182 @@ class PortalDataService {
   }
 
   public finishWorkout(durationMinutes: number, notes?: string): Workout {
-    const workout = this.getTodayWorkout();
-    if (!workout) {
+    const base = this.getTodayWorkout();
+    if (!base) {
       throw new Error('No active workout to complete.');
     }
+    const workout = deepClone(base);
     workout.status = 'Completed';
     workout.progressPercent = 100;
     workout.completedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     workout.actualDurationMinutes = durationMinutes;
     workout.memberNotes = notes;
+    this.clientState.todayWorkout = workout;
 
-    this.setStorage(STORAGE_KEY_WORKOUT, workout);
-
-    // Calculate tonnage and save to history
     let totalTonnageLbs = 0;
-    workout.exercises.forEach(ex => {
-      ex.prescribedSets.forEach(s => {
+    workout.exercises.forEach((ex) => {
+      ex.prescribedSets.forEach((s) => {
         if (s.completed) {
-          const reps = s.loggedReps || parseInt(s.prescribedReps, 10) || 0;
-          const weight = s.loggedWeight || parseInt(s.prescribedWeight.replace(/[^0-9]/g, ''), 10) || 0;
+          const reps = s.loggedReps ?? parseFirstNumber(s.prescribedReps);
+          const weight = s.loggedWeight ?? parseFirstNumber(s.prescribedWeight);
           totalTonnageLbs += reps * weight;
         }
       });
     });
 
-    const history = this.getWorkoutHistory();
-    const newHistoryRecord: WorkoutHistoryRecord = {
-      id: 'hist-' + Date.now(),
+    const tempHistId = 'hist-' + Date.now();
+    const optimisticHistory: WorkoutHistoryRecord = {
+      id: tempHistId,
       planId: workout.planId,
       dayNumber: workout.dayNumber,
       date: 'Today, ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       name: workout.title,
       duration: `${durationMinutes} mins`,
       exercisesCount: workout.exercises.length,
-      tonnage: totalTonnageLbs > 0 ? `${totalTonnageLbs.toLocaleString()} lbs Total Volume` : 'Bodyweight Volume',
+      tonnage:
+        totalTonnageLbs > 0
+          ? `${Math.round(totalTonnageLbs).toLocaleString()} lbs Total Volume`
+          : 'Bodyweight Volume',
       status: 'Completed',
-      trainerName: workout.trainerName || 'Coach Marcus Vance',
+      trainerName: workout.trainerName || authService.getCurrentUser()?.assignedTrainerName || 'Coach Marcus Vance',
       memberNotes: notes,
     };
-    history.unshift(newHistoryRecord);
-    this.setStorage(STORAGE_KEY_WORKOUT_HISTORY, history);
+    this.clientState.workoutHistory = [optimisticHistory, ...this.clientState.workoutHistory];
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{
+          workout: Workout;
+          historyRecord?: WorkoutHistoryRecord | null;
+          alreadyCompleted?: boolean;
+          advancedToNextDay?: boolean;
+        }>(
+          `/api/client/workouts/${workout.id}/complete`,
+          { durationMinutes, memberNotes: notes }
+        )
+        .then((res) => {
+          if (res?.workout) this.clientState.todayWorkout = res.workout;
+          if (res?.alreadyCompleted) {
+            this.clientState.workoutHistory = this.clientState.workoutHistory.filter(
+              (h) => h.id !== tempHistId
+            );
+          } else if (res?.historyRecord) {
+            this.clientState.workoutHistory = this.clientState.workoutHistory.map((h) =>
+              h.id === tempHistId ? res.historyRecord! : h
+            );
+          }
+          this.notifyListeners();
+        })
+        .catch((err) => this.handleSyncError('complete workout', err, 'CLIENT'));
+    }
 
     return workout;
   }
 
+  public async selectWorkoutDay(dayNumber: number): Promise<Workout | null> {
+    if (authService.isClient()) {
+      try {
+        const res = await apiClient.post<{ workout: Workout }>('/api/client/workouts/select-day', {
+          dayNumber,
+        });
+        if (res?.workout) {
+          this.clientState.todayWorkout = res.workout;
+          this.notifyListeners();
+          return res.workout;
+        }
+      } catch (err) {
+        this.handleSyncError('switch workout day', err, 'CLIENT');
+      }
+    }
+    return this.clientState.todayWorkout;
+  }
+
   public getWorkoutHistory(): WorkoutHistoryRecord[] {
-    return this.getStorage<WorkoutHistoryRecord[]>(STORAGE_KEY_WORKOUT_HISTORY, INITIAL_WORKOUT_HISTORY);
+    return this.clientState.workoutHistory;
+  }
+
+  public getClientWorkoutHistory(clientId: string): WorkoutHistoryRecord[] {
+    if (authService.isTrainer()) {
+      return this.trainerState.clientWorkoutHistory[clientId] || [];
+    }
+    return this.clientState.workoutHistory;
   }
 
   public resetWorkout(): Workout {
-    const clean = JSON.parse(JSON.stringify(INITIAL_TODAY_WORKOUT));
+    const current = this.getTodayWorkout();
+    if (!current) {
+      throw new Error('No active workout to reset.');
+    }
+    const clean = deepClone(current);
     clean.status = 'Not Started';
     clean.progressPercent = 0;
-    clean.exercises.forEach((e: any) => e.prescribedSets.forEach((s: any) => { s.completed = false; s.loggedReps = undefined; s.loggedWeight = undefined; }));
-    this.setStorage(STORAGE_KEY_WORKOUT, clean);
+    clean.exercises.forEach((e) =>
+      e.prescribedSets.forEach((s) => {
+        s.completed = false;
+        s.loggedReps = undefined;
+        s.loggedWeight = undefined;
+      })
+    );
+    this.clientState.todayWorkout = clean;
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{ workout: Workout }>('/api/client/workouts/reset')
+        .then((res) => {
+          if (res?.workout) {
+            this.clientState.todayWorkout = res.workout;
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('reset workout', err, 'CLIENT'));
+    }
     return clean;
   }
 
-  // --- Bookings ---
+  // --- Bookings & Classes ---
   public getBookings(): Booking[] {
-    return this.getStorage<Booking[]>(STORAGE_KEY_BOOKINGS, INITIAL_BOOKINGS);
+    return this.clientState.bookings;
   }
 
   public cancelBooking(id: string): Booking[] {
-    const bookings = this.getBookings().filter(b => b.id !== id);
-    this.setStorage(STORAGE_KEY_BOOKINGS, bookings);
-    return bookings;
+    const cancelled = this.clientState.bookings.find((b) => b.id === id);
+    this.clientState.bookings = this.clientState.bookings.filter((b) => b.id !== id);
+    if (cancelled) {
+      this.clientState.classes = this.clientState.classes.map((c) =>
+        c.title === cancelled.sessionTitle && c.isBooked
+          ? { ...c, isBooked: false, spotsRemaining: Math.min(c.spotsTotal, c.spotsRemaining + 1) }
+          : c
+      );
+    }
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .delete(`/api/client/bookings/${id}`)
+        .then(() => this.hydrateClientPortal())
+        .catch((err) => this.handleSyncError('cancel booking', err, 'CLIENT'));
+    }
+    return this.clientState.bookings;
   }
 
   public getAvailableClasses(): ClassSession[] {
-    return this.getStorage<ClassSession[]>(STORAGE_KEY_CLASSES, INITIAL_CLASSES);
+    return this.clientState.classes;
   }
 
   public bookClass(classId: string): { success: boolean; message: string } {
-    const classes = this.getAvailableClasses();
-    const target = classes.find(c => c.id === classId);
+    const target = this.clientState.classes.find((c) => c.id === classId);
     if (!target) return { success: false, message: 'Class session not found.' };
     if (target.isBooked) return { success: false, message: 'You have already reserved a spot in this class.' };
     if (target.spotsRemaining <= 0) return { success: false, message: 'Sorry, this class is fully booked.' };
 
-    target.isBooked = true;
-    target.spotsRemaining -= 1;
-    this.setStorage(STORAGE_KEY_CLASSES, classes);
-
-    // Add to upcoming bookings
-    const bookings = this.getBookings();
-    bookings.push({
-      id: 'bk-' + Math.floor(1000 + Math.random() * 9000),
+    const tempBookingId = 'bk-tmp-' + Date.now();
+    this.clientState.classes = this.clientState.classes.map((c) =>
+      c.id === classId ? { ...c, isBooked: true, spotsRemaining: Math.max(0, c.spotsRemaining - 1) } : c
+    );
+    const optimisticBooking: Booking = {
+      id: tempBookingId,
       sessionTitle: target.title,
       type: 'Group Class',
       date: target.date,
@@ -781,55 +766,121 @@ class PortalDataService {
       location: target.location,
       status: 'Confirmed',
       canCancel: true,
-    });
-    this.setStorage(STORAGE_KEY_BOOKINGS, bookings);
+    };
+    this.clientState.bookings = [optimisticBooking, ...this.clientState.bookings];
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{ success: boolean; message: string; booking?: Booking; classSession?: ClassSession }>(
+          `/api/client/classes/${classId}/book`
+        )
+        .then((res) => {
+          if (!res.success) {
+            toast.error(res.message);
+            void this.hydrateClientPortal();
+            return;
+          }
+          if (res.booking) {
+            this.clientState.bookings = this.clientState.bookings.map((b) =>
+              b.id === tempBookingId ? res.booking! : b
+            );
+          }
+          if (res.classSession) {
+            this.clientState.classes = this.clientState.classes.map((c) =>
+              c.id === classId ? res.classSession! : c
+            );
+          }
+          this.notifyListeners();
+        })
+        .catch((err) => this.handleSyncError('book class', err, 'CLIENT'));
+    }
 
     return { success: true, message: `Reservation confirmed for ${target.title}!` };
   }
 
   // --- Attendance ---
   public getAttendanceHistory(): AttendanceRecord[] {
-    return this.getStorage<AttendanceRecord[]>(STORAGE_KEY_ATTENDANCE, INITIAL_ATTENDANCE);
+    return this.clientState.attendance;
   }
 
-  public addAttendanceRecord(type: AttendanceRecord['type'] = 'Facility Check-in', location = 'Front Desk Turnstile A'): AttendanceRecord {
+  public addAttendanceRecord(
+    type: AttendanceRecord['type'] = 'Facility Check-in',
+    location = 'Front Desk Turnstile A'
+  ): AttendanceRecord {
     return this.simulateCheckIn(location, type);
   }
 
-  public simulateCheckIn(location = 'Front Desk Turnstile A', type: AttendanceRecord['type'] = 'Facility Check-in'): AttendanceRecord {
-    const history = this.getAttendanceHistory();
+  public simulateCheckIn(
+    location = 'Front Desk Turnstile A',
+    type: AttendanceRecord['type'] = 'Facility Check-in'
+  ): AttendanceRecord {
+    const tempId = 'att-tmp-' + Date.now();
     const newRecord: AttendanceRecord = {
-      id: 'att-' + Date.now(),
+      id: tempId,
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       type,
       location,
       status: 'Attended',
     };
-    history.unshift(newRecord);
-    this.setStorage(STORAGE_KEY_ATTENDANCE, history);
+    this.clientState.attendance = [newRecord, ...this.clientState.attendance];
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{ record: AttendanceRecord }>('/api/client/attendance/checkin', { type, location })
+        .then((res) => {
+          if (res?.record) {
+            this.clientState.attendance = this.clientState.attendance.map((a) =>
+              a.id === tempId ? res.record : a
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('record check-in', err, 'CLIENT'));
+    }
     return newRecord;
   }
 
   // --- Membership ---
   public getMembership(): MembershipRecord {
-    return this.getStorage<MembershipRecord>(STORAGE_KEY_MEMBERSHIP, INITIAL_MEMBERSHIP);
+    return this.clientState.membership;
   }
 
-  public requestMembershipPause(params: { startDate: string; resumeDate: string; reason: string }): MembershipRecord {
+  public requestMembershipPause(params: {
+    startDate: string;
+    resumeDate: string;
+    reason: string;
+  }): MembershipRecord {
     return this.pauseMembership(params.startDate, params.resumeDate, params.reason);
   }
 
   public pauseMembership(startDate: string, resumeDate: string, reason: string): MembershipRecord {
-    const mem = this.getMembership();
-    mem.status = 'Pending Approval';
-    mem.pauseRequest = {
-      startDate,
-      resumeDate,
-      reason,
+    const mem: MembershipRecord = {
+      ...this.clientState.membership,
       status: 'Pending Approval',
+      pauseRequest: { startDate, resumeDate, reason, status: 'Pending Approval' },
     };
-    this.setStorage(STORAGE_KEY_MEMBERSHIP, mem);
+    this.clientState.membership = mem;
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{ membership: MembershipRecord; request?: ServiceRequest }>('/api/client/membership/pause', {
+          startDate,
+          resumeDate,
+          reason,
+        })
+        .then((res) => {
+          if (res?.membership) this.clientState.membership = res.membership;
+          if (res?.request) {
+            this.clientState.serviceRequests = [res.request, ...this.clientState.serviceRequests];
+          }
+          this.notifyListeners();
+        })
+        .catch((err) => this.handleSyncError('submit membership pause', err, 'CLIENT'));
+    }
     return mem;
   }
 
@@ -838,9 +889,25 @@ class PortalDataService {
   }
 
   public cancelMembership(): MembershipRecord {
-    const mem = this.getMembership();
-    mem.status = 'Pending Approval';
-    this.setStorage(STORAGE_KEY_MEMBERSHIP, mem);
+    const mem: MembershipRecord = {
+      ...this.clientState.membership,
+      status: 'Pending Approval',
+    };
+    this.clientState.membership = mem;
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{ membership: MembershipRecord; request?: ServiceRequest }>('/api/client/membership/cancel')
+        .then((res) => {
+          if (res?.membership) this.clientState.membership = res.membership;
+          if (res?.request) {
+            this.clientState.serviceRequests = [res.request, ...this.clientState.serviceRequests];
+          }
+          this.notifyListeners();
+        })
+        .catch((err) => this.handleSyncError('submit membership cancellation', err, 'CLIENT'));
+    }
     return mem;
   }
 
@@ -851,71 +918,160 @@ class PortalDataService {
     billingCycle?: string;
     benefits?: string[];
   }): MembershipRecord {
-    const mem = this.getMembership();
-    mem.planTier = params.planTier;
-    mem.planName = params.planName;
-    mem.monthlyRate = params.monthlyRate;
-    if (params.billingCycle) mem.billingCycle = params.billingCycle;
-    if (params.benefits) mem.benefits = params.benefits;
-    this.setStorage(STORAGE_KEY_MEMBERSHIP, mem);
+    const mem: MembershipRecord = {
+      ...this.clientState.membership,
+      planTier: params.planTier,
+      planName: params.planName,
+      monthlyRate: params.monthlyRate,
+      billingCycle: params.billingCycle || this.clientState.membership.billingCycle,
+      benefits: params.benefits || this.clientState.membership.benefits,
+    };
+    this.clientState.membership = mem;
+    this.notifyListeners();
 
-    const notifs = this.getNotifications();
-    notifs.unshift({
-      id: 'notif-' + Date.now(),
-      title: `Plan Changed to ${params.planName}`,
-      message: `Your membership tier was successfully updated to ${params.planName} at ${params.monthlyRate}. Changes take effect on your next billing cycle.`,
-      category: 'membership',
-      timestamp: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      read: false,
-      actionUrl: '/portal/client/membership',
-    });
-    this.setStorage(STORAGE_KEY_NOTIFS, notifs);
-
+    if (authService.isClient()) {
+      void apiClient
+        .patch<{ membership: MembershipRecord; payment?: PaymentReceipt }>('/api/client/membership/plan', params)
+        .then((res) => {
+          if (res?.membership) this.clientState.membership = res.membership;
+          if (res?.payment) {
+            this.clientState.payments = [res.payment, ...this.clientState.payments];
+          }
+          this.notifyListeners();
+        })
+        .catch((err) => this.handleSyncError('switch membership plan', err, 'CLIENT'));
+    }
     return mem;
   }
 
   public getPayments(): PaymentReceipt[] {
-    return this.getPaymentReceipts();
+    return this.clientState.payments;
   }
 
   public getPaymentReceipts(): PaymentReceipt[] {
-    return this.getStorage<PaymentReceipt[]>(STORAGE_KEY_PAYMENTS, INITIAL_PAYMENTS);
+    return this.clientState.payments;
   }
 
   // --- Member Services & Issue Tickets ---
   public getServiceRequests(): ServiceRequest[] {
-    return this.getStorage<ServiceRequest[]>(STORAGE_KEY_REQUESTS, INITIAL_SERVICE_REQUESTS);
+    if (authService.isTrainer()) {
+      return this.trainerState.serviceRequests;
+    }
+    return this.clientState.serviceRequests;
   }
 
-  public submitServiceRequest(type: 'Change Coach' | 'Health Checkup' | 'Member Support', subject: string, details: Record<string, string>): ServiceRequest {
-    const list = this.getServiceRequests();
+  public submitServiceRequest(
+    type: 'Change Coach' | 'Health Checkup' | 'Member Support',
+    subject: string,
+    details: Record<string, string>
+  ): ServiceRequest {
+    const tempId = 'REQ-TMP-' + Date.now();
     const req: ServiceRequest = {
-      id: 'REQ-' + Math.floor(100 + Math.random() * 900),
+      id: tempId,
       type,
       subject,
       status: 'Submitted',
       createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       details,
     };
-    list.unshift(req);
-    this.setStorage(STORAGE_KEY_REQUESTS, list);
+    this.clientState.serviceRequests = [req, ...this.clientState.serviceRequests];
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{ request: ServiceRequest }>('/api/client/requests', { type, subject, details })
+        .then((res) => {
+          if (res?.request) {
+            this.clientState.serviceRequests = this.clientState.serviceRequests.map((r) =>
+              r.id === tempId ? res.request : r
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('submit service request', err, 'CLIENT'));
+    }
     return req;
   }
 
-  public updateServiceRequestStatus(id: string, status: ServiceRequest['status'], staffNotes?: string): void {
-    const list = this.getServiceRequests();
-    const target = list.find(r => r.id === id);
-    if (target) {
-      target.status = status;
-      if (staffNotes) {
-        target.staffNotesVisibleToMember = staffNotes;
-      }
-      this.setStorage(STORAGE_KEY_REQUESTS, list);
+  public async submitServiceRequestAsync(
+    type: 'Change Coach' | 'Health Checkup' | 'Member Support',
+    subject: string,
+    details: Record<string, string>
+  ): Promise<ServiceRequest> {
+    if (authService.isClient()) {
+      const res = await apiClient.post<{ request: ServiceRequest }>('/api/client/requests', {
+        type,
+        subject,
+        details,
+      });
+      this.clientState.serviceRequests = [res.request, ...this.clientState.serviceRequests];
+      this.notifyListeners();
+      return res.request;
+    }
+    return this.submitServiceRequest(type, subject, details);
+  }
+
+  public updateServiceRequestStatus(
+    id: string,
+    status: ServiceRequest['status'],
+    staffNotes?: string
+  ): void {
+    this.trainerState.serviceRequests = this.trainerState.serviceRequests.map((r) =>
+      r.id === id ? { ...r, status, ...(staffNotes ? { staffNotesVisibleToMember: staffNotes } : {}) } : r
+    );
+    this.clientState.serviceRequests = this.clientState.serviceRequests.map((r) =>
+      r.id === id ? { ...r, status, ...(staffNotes ? { staffNotesVisibleToMember: staffNotes } : {}) } : r
+    );
+    this.notifyListeners();
+
+    if (authService.isTrainer()) {
+      void apiClient
+        .patch<{
+          request: ServiceRequest;
+          assessment?: AssessmentRecord | null;
+          removedAssessmentId?: string | null;
+        }>(`/api/trainer/requests/${id}`, { status, staffNotes })
+        .then((res) => {
+          if (res?.request) {
+            this.trainerState.serviceRequests = this.trainerState.serviceRequests.map((r) =>
+              r.id === id ? res.request : r
+            );
+          }
+          if (res?.assessment) {
+            const existsInTrainer = this.trainerState.assessments.some(
+              (a) => a.id === res.assessment!.id
+            );
+            this.trainerState.assessments = existsInTrainer
+              ? this.trainerState.assessments.map((a) =>
+                  a.id === res.assessment!.id ? res.assessment! : a
+                )
+              : [res.assessment, ...this.trainerState.assessments];
+
+            const existsInClient = this.clientState.assessments.some(
+              (a) => a.id === res.assessment!.id
+            );
+            this.clientState.assessments = existsInClient
+              ? this.clientState.assessments.map((a) =>
+                  a.id === res.assessment!.id ? res.assessment! : a
+                )
+              : [res.assessment, ...this.clientState.assessments];
+          }
+          if (res?.removedAssessmentId) {
+            this.trainerState.assessments = this.trainerState.assessments.filter(
+              (a) => a.id !== res.removedAssessmentId
+            );
+            this.clientState.assessments = this.clientState.assessments.filter(
+              (a) => a.id !== res.removedAssessmentId
+            );
+          }
+          this.notifyListeners();
+        })
+        .catch((err) => this.handleSyncError('update request status', err, 'TRAINER'));
     }
   }
 
   public getIssueTickets(): IssueTicket[] {
-    return this.getStorage<IssueTicket[]>(STORAGE_KEY_TICKETS, INITIAL_ISSUE_TICKETS);
+    return this.clientState.issueTickets;
   }
 
   public submitIssueTicket(data: {
@@ -925,104 +1081,160 @@ class PortalDataService {
     priority: IssueTicket['priority'];
     description: string;
   }): IssueTicket {
-    const list = this.getIssueTickets();
+    const tempId = 'TKT-TMP-' + Date.now();
     const ticket: IssueTicket = {
-      id: 'TKT-' + Math.floor(100 + Math.random() * 900),
+      id: tempId,
       ...data,
       status: 'Submitted',
       createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
     };
-    list.unshift(ticket);
-    this.setStorage(STORAGE_KEY_TICKETS, list);
+    this.clientState.issueTickets = [ticket, ...this.clientState.issueTickets];
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{ ticket: IssueTicket }>('/api/client/tickets', data)
+        .then((res) => {
+          if (res?.ticket) {
+            this.clientState.issueTickets = this.clientState.issueTickets.map((t) =>
+              t.id === tempId ? res.ticket : t
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('submit facility ticket', err, 'CLIENT'));
+    }
     return ticket;
+  }
+
+  public async submitIssueTicketAsync(data: {
+    equipmentOrLocation: string;
+    qrCode?: string;
+    category: IssueTicket['category'];
+    priority: IssueTicket['priority'];
+    description: string;
+  }): Promise<IssueTicket> {
+    if (authService.isClient()) {
+      const res = await apiClient.post<{ ticket: IssueTicket }>('/api/client/tickets', data);
+      this.clientState.issueTickets = [res.ticket, ...this.clientState.issueTickets];
+      this.notifyListeners();
+      return res.ticket;
+    }
+    return this.submitIssueTicket(data);
   }
 
   // --- Notifications ---
   public getNotifications(): NotificationItem[] {
-    return this.getStorage<NotificationItem[]>(STORAGE_KEY_NOTIFS, INITIAL_NOTIFICATIONS);
+    if (authService.isTrainer()) {
+      return this.trainerState.notifications;
+    }
+    return this.clientState.notifications;
   }
 
   public markNotificationAsRead(id: string): NotificationItem[] {
-    const list = this.getNotifications();
-    const found = list.find(n => n.id === id);
-    if (found) found.read = true;
-    this.setStorage(STORAGE_KEY_NOTIFS, list);
-    return list;
+    if (authService.isTrainer()) {
+      this.trainerState.notifications = this.trainerState.notifications.map((n) =>
+        n.id === id ? { ...n, read: true } : n
+      );
+    } else {
+      this.clientState.notifications = this.clientState.notifications.map((n) =>
+        n.id === id ? { ...n, read: true } : n
+      );
+    }
+    this.notifyListeners();
+    void apiClient.patch(`/api/notifications/${id}/read`).catch(() => undefined);
+    return this.getNotifications();
   }
 
   public markAllNotificationsAsRead(): NotificationItem[] {
-    const list = this.getNotifications();
-    list.forEach(n => n.read = true);
-    this.setStorage(STORAGE_KEY_NOTIFS, list);
-    return list;
+    if (authService.isTrainer()) {
+      this.trainerState.notifications = this.trainerState.notifications.map((n) => ({ ...n, read: true }));
+    } else {
+      this.clientState.notifications = this.clientState.notifications.map((n) => ({ ...n, read: true }));
+    }
+    this.notifyListeners();
+    void apiClient.post('/api/notifications/read-all').catch(() => undefined);
+    return this.getNotifications();
   }
 
   // =========================================================================
   // TRAINER PORTAL SERVICE METHODS
   // =========================================================================
 
-  // --- Trainer Clients ---
   public getTrainerClients(trainerId?: string): TrainerClientRecord[] {
-    const tid = trainerId || DEMO_TRAINER.id;
-    const clients = this.getStorage<TrainerClientRecord[]>(
-      STORAGE_KEY_TRAINER_CLIENTS,
-      INITIAL_TRAINER_CLIENTS
-    );
-    return clients.filter(c => !tid || c.assignedTrainerId === tid);
+    const tid = trainerId || authService.getCurrentUser()?.id || DEMO_TRAINER.id;
+    return this.trainerState.clients.filter((c) => !tid || c.assignedTrainerId === tid);
   }
 
   public getClientById(clientId: string): TrainerClientRecord | null {
-    const clients = this.getStorage<TrainerClientRecord[]>(
-      STORAGE_KEY_TRAINER_CLIENTS,
-      INITIAL_TRAINER_CLIENTS
+    return (
+      this.trainerState.clients.find((c) => c.id === clientId || c.memberNumber === clientId) || null
     );
-    return clients.find(c => c.id === clientId || c.memberNumber === clientId) || null;
   }
 
   public addClientCoachingNote(
     clientId: string,
     noteData: { text: string; isPrivate: boolean }
   ): CoachingNoteItem {
-    const clients = this.getStorage<TrainerClientRecord[]>(
-      STORAGE_KEY_TRAINER_CLIENTS,
-      INITIAL_TRAINER_CLIENTS
-    );
-    const client = clients.find(c => c.id === clientId || c.memberNumber === clientId);
+    const client = this.getClientById(clientId);
     if (!client) {
       throw new Error('Client not found');
     }
 
     const currentTrainer = authService.getCurrentUser() || DEMO_TRAINER;
+    const tempId = 'note-tmp-' + Date.now();
     const newNote: CoachingNoteItem = {
-      id: 'note-' + Date.now(),
+      id: tempId,
       authorName: currentTrainer.name,
-      timestamp: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      timestamp:
+        new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) +
+        ', ' +
+        new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
       text: noteData.text.trim(),
       isPrivate: noteData.isPrivate,
     };
 
-    if (!client.coachingNotes) {
-      client.coachingNotes = [];
+    this.trainerState.clients = this.trainerState.clients.map((c) =>
+      c.id === client.id ? { ...c, coachingNotes: [newNote, ...(c.coachingNotes || [])] } : c
+    );
+    this.notifyListeners();
+
+    if (authService.isTrainer()) {
+      void apiClient
+        .post<{ note: CoachingNoteItem }>(`/api/trainer/clients/${client.id}/notes`, noteData)
+        .then((res) => {
+          if (res?.note) {
+            this.trainerState.clients = this.trainerState.clients.map((c) =>
+              c.id === client.id
+                ? {
+                    ...c,
+                    coachingNotes: (c.coachingNotes || []).map((n) => (n.id === tempId ? res.note : n)),
+                  }
+                : c
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('save coaching note', err, 'TRAINER'));
     }
-    client.coachingNotes.unshift(newNote);
-    this.setStorage(STORAGE_KEY_TRAINER_CLIENTS, clients);
     return newNote;
   }
 
-  // --- Trainer Schedule Sessions ---
   public getTrainerSessions(trainerId?: string, dateStr?: string): TrainerScheduleSession[] {
-    const tid = trainerId || DEMO_TRAINER.id;
-    const sessions = this.getStorage<TrainerScheduleSession[]>(
-      STORAGE_KEY_TRAINER_SESSIONS,
-      INITIAL_TRAINER_SESSIONS
+    const tid = trainerId || authService.getCurrentUser()?.id || DEMO_TRAINER.id;
+    const assignedClientIds = new Set(
+      this.trainerState.clients
+        .filter((c) => !tid || c.assignedTrainerId === tid)
+        .map((c) => c.id)
     );
-    let filtered = sessions.filter(s => !tid || s.trainerId === tid);
+    let filtered = this.trainerState.sessions.filter(
+      (s) =>
+        !tid ||
+        s.trainerId === tid ||
+        (s.type === 'Group Class' && !!s.clientId && assignedClientIds.has(s.clientId))
+    );
     if (dateStr) {
-      filtered = filtered.filter(s => s.date === dateStr);
+      filtered = filtered.filter((s) => s.date === dateStr);
     }
     return filtered;
   }
@@ -1031,112 +1243,146 @@ class PortalDataService {
     sessionId: string,
     status: 'Attended' | 'No-Show' | 'Cancelled'
   ): TrainerScheduleSession | null {
-    const sessions = this.getStorage<TrainerScheduleSession[]>(
-      STORAGE_KEY_TRAINER_SESSIONS,
-      INITIAL_TRAINER_SESSIONS
-    );
-    const session = sessions.find(s => s.id === sessionId);
-    if (!session) return null;
+    const existing = this.trainerState.sessions.find((s) => s.id === sessionId);
+    if (!existing) return null;
 
-    session.attendanceStatus = status;
-    this.setStorage(STORAGE_KEY_TRAINER_SESSIONS, sessions);
-    return session;
+    const updated = { ...existing, attendanceStatus: status };
+    this.trainerState.sessions = this.trainerState.sessions.map((s) =>
+      s.id === sessionId ? updated : s
+    );
+    this.notifyListeners();
+
+    if (authService.isTrainer()) {
+      void apiClient
+        .patch<{ session: TrainerScheduleSession }>(`/api/trainer/sessions/${sessionId}/attendance`, {
+          status,
+        })
+        .then((res) => {
+          if (res?.session) {
+            this.trainerState.sessions = this.trainerState.sessions.map((s) =>
+              s.id === sessionId ? res.session : s
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('update attendance', err, 'TRAINER'));
+    }
+    return updated;
   }
 
-  public createScheduleSession(
-    sessionData: Omit<TrainerScheduleSession, 'id'>
-  ): TrainerScheduleSession {
-    const sessions = this.getStorage<TrainerScheduleSession[]>(
-      STORAGE_KEY_TRAINER_SESSIONS,
-      INITIAL_TRAINER_SESSIONS
-    );
+  public createScheduleSession(sessionData: Omit<TrainerScheduleSession, 'id'>): TrainerScheduleSession {
+    const tempId = 'sess-tmp-' + Date.now();
     const newSession: TrainerScheduleSession = {
       ...sessionData,
-      id: 'sess-' + Date.now(),
+      id: tempId,
     };
-    sessions.push(newSession);
-    this.setStorage(STORAGE_KEY_TRAINER_SESSIONS, sessions);
+    this.trainerState.sessions = [...this.trainerState.sessions, newSession];
+    this.notifyListeners();
+
+    if (authService.isTrainer()) {
+      void apiClient
+        .post<{ session: TrainerScheduleSession }>('/api/trainer/sessions', sessionData)
+        .then((res) => {
+          if (res?.session) {
+            this.trainerState.sessions = this.trainerState.sessions.map((s) =>
+              s.id === tempId ? res.session : s
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('schedule session', err, 'TRAINER'));
+    }
     return newSession;
   }
 
   public createMultipleScheduleSessions(
     sessionsData: Array<Omit<TrainerScheduleSession, 'id'>>
   ): TrainerScheduleSession[] {
-    const sessions = this.getStorage<TrainerScheduleSession[]>(
-      STORAGE_KEY_TRAINER_SESSIONS,
-      INITIAL_TRAINER_SESSIONS
-    );
     const now = Date.now();
+    const tempIds = sessionsData.map((_, idx) => `sess-tmp-${now}-${idx + 1}`);
     const createdList: TrainerScheduleSession[] = sessionsData.map((data, idx) => ({
       ...data,
-      id: 'sess-' + now + '-' + (idx + 1),
+      id: tempIds[idx],
     }));
-    sessions.push(...createdList);
-    this.setStorage(STORAGE_KEY_TRAINER_SESSIONS, sessions);
+    this.trainerState.sessions = [...this.trainerState.sessions, ...createdList];
+    this.notifyListeners();
+
+    if (authService.isTrainer()) {
+      void apiClient
+        .post<{ sessions: TrainerScheduleSession[] }>('/api/trainer/sessions/batch', {
+          sessions: sessionsData,
+        })
+        .then((res) => {
+          if (Array.isArray(res?.sessions)) {
+            const tempSet = new Set(tempIds);
+            this.trainerState.sessions = [
+              ...this.trainerState.sessions.filter((s) => !tempSet.has(s.id)),
+              ...res.sessions,
+            ];
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('create recurring sessions', err, 'TRAINER'));
+    }
     return createdList;
   }
 
-  // --- Trainer Workout Plans & Assignment ---
   public getTrainerWorkoutPlans(trainerId?: string): {
     templates: TrainerAssignedWorkoutPlan[];
     assigned: TrainerAssignedWorkoutPlan[];
     drafts: TrainerAssignedWorkoutPlan[];
   } {
-    const tid = trainerId || DEMO_TRAINER.id;
-    const storedPlans = this.getStorage<TrainerAssignedWorkoutPlan[]>(
-      STORAGE_KEY_ASSIGNED_PLANS,
-      [DEMO_TRAINER_PLAN]
-    );
-    const storedTemplates = this.getStorage<TrainerAssignedWorkoutPlan[]>(
-      STORAGE_KEY_WORKOUT_TEMPLATES,
-      INITIAL_WORKOUT_TEMPLATES
-    );
-
-    // Combine unique plans
-    const all = [...storedPlans];
-    storedTemplates.forEach(t => {
-      if (!all.some(p => p.id === t.id)) {
+    const tid = trainerId || authService.getCurrentUser()?.id || DEMO_TRAINER.id;
+    const all = [...this.trainerState.assignedPlans];
+    this.trainerState.templates.forEach((t) => {
+      if (!all.some((p) => p.id === t.id)) {
         all.push(t);
       }
     });
 
-    const trainerPlans = all.filter(p => !tid || p.trainerId === tid || !p.trainerId);
+    const trainerPlans = all.filter((p) => !tid || p.trainerId === tid || !p.trainerId);
+    const statusRank = (s?: string) => (s === 'Active' ? 0 : s === 'Draft' ? 1 : 2);
+    const sortPlans = (list: TrainerAssignedWorkoutPlan[]) =>
+      [...list].sort((a, b) => {
+        const diff = statusRank(a.status) - statusRank(b.status);
+        return diff !== 0 ? diff : (b.version || 0) - (a.version || 0);
+      });
 
-    const templates = trainerPlans.filter(
-      p => (!p.clientUserId || p.clientName === 'Template Library' || p.isTemplate) && p.status !== 'Draft'
+    const templates = sortPlans(
+      trainerPlans.filter(
+        (p) => (!p.clientUserId || p.clientName === 'Template Library' || p.isTemplate) && p.status !== 'Draft'
+      )
     );
-    const assigned = trainerPlans.filter(
-      p => !!p.clientUserId && p.clientName !== 'Template Library' && p.status !== 'Draft'
+    const assigned = sortPlans(
+      trainerPlans.filter(
+        (p) => !!p.clientUserId && p.clientName !== 'Template Library' && p.status !== 'Draft'
+      )
     );
-    const drafts = trainerPlans.filter(p => p.status === 'Draft');
+    const drafts = sortPlans(trainerPlans.filter((p) => p.status === 'Draft'));
 
     return { templates, assigned, drafts };
   }
 
   public deleteTrainerWorkoutPlan(planId: string): boolean {
-    const storedPlans = this.getStorage<TrainerAssignedWorkoutPlan[]>(
-      STORAGE_KEY_ASSIGNED_PLANS,
-      [DEMO_TRAINER_PLAN]
-    );
-    const filteredPlans = storedPlans.filter(p => p.id !== planId);
-    this.setStorage(STORAGE_KEY_ASSIGNED_PLANS, filteredPlans);
+    this.trainerState.assignedPlans = this.trainerState.assignedPlans.filter((p) => p.id !== planId);
+    this.trainerState.templates = this.trainerState.templates.filter((t) => t.id !== planId);
+    this.notifyListeners();
 
-    const storedTemplates = this.getStorage<TrainerAssignedWorkoutPlan[]>(
-      STORAGE_KEY_WORKOUT_TEMPLATES,
-      INITIAL_WORKOUT_TEMPLATES
-    );
-    const filteredTemplates = storedTemplates.filter(t => t.id !== planId);
-    this.setStorage(STORAGE_KEY_WORKOUT_TEMPLATES, filteredTemplates);
+    if (authService.isTrainer()) {
+      void apiClient
+        .delete(`/api/trainer/plans/${planId}`)
+        .catch((err) => this.handleSyncError('delete workout plan', err, 'TRAINER'));
+    }
     return true;
   }
 
   public duplicateTrainerWorkoutPlan(planId: string): TrainerAssignedWorkoutPlan {
     const { templates, assigned, drafts } = this.getTrainerWorkoutPlans();
     const all = [...templates, ...assigned, ...drafts];
-    const source = all.find(p => p.id === planId) || DEMO_TRAINER_PLAN;
-    
+    const source = all.find((p) => p.id === planId) || DEMO_TRAINER_PLAN;
+
     const clone: TrainerAssignedWorkoutPlan = {
-      ...JSON.parse(JSON.stringify(source)),
+      ...deepClone(source),
       id: `plan-copy-${Date.now().toString().slice(-5)}`,
       name: `${source.name} (Copy)`,
       status: 'Draft',
@@ -1153,46 +1399,73 @@ class PortalDataService {
   public archiveTrainerWorkoutPlan(planId: string): boolean {
     const { templates, assigned, drafts } = this.getTrainerWorkoutPlans();
     const all = [...templates, ...assigned, ...drafts];
-    const target = all.find(p => p.id === planId);
+    const target = all.find((p) => p.id === planId);
     if (target) {
-      target.status = 'Archived';
-      this.saveTrainerWorkoutPlan(target);
+      this.saveTrainerWorkoutPlan({ ...target, status: 'Archived' });
       return true;
     }
     return false;
   }
 
   public saveTrainerWorkoutPlan(plan: TrainerAssignedWorkoutPlan): TrainerAssignedWorkoutPlan {
-    const storedPlans = this.getStorage<TrainerAssignedWorkoutPlan[]>(
-      STORAGE_KEY_ASSIGNED_PLANS,
-      [DEMO_TRAINER_PLAN]
-    );
-    const idx = storedPlans.findIndex(p => p.id === plan.id);
-    if (idx >= 0) {
-      storedPlans[idx] = plan;
+    const isTemplate = !plan.clientUserId || plan.clientName === 'Template Library';
+
+    // Remove from the opposite list in case a template was newly assigned to a client (or vice versa)
+    if (isTemplate) {
+      this.trainerState.assignedPlans = this.trainerState.assignedPlans.filter((p) => p.id !== plan.id);
     } else {
-      storedPlans.push(plan);
+      this.trainerState.templates = this.trainerState.templates.filter((p) => p.id !== plan.id);
+      if (plan.status === 'Active') {
+        // Archive any prior Active plan locally for this same athlete
+        this.trainerState.assignedPlans = this.trainerState.assignedPlans.map((p) =>
+          p.id !== plan.id && p.clientUserId === plan.clientUserId && p.status === 'Active'
+            ? { ...p, status: 'Archived' as const }
+            : p
+        );
+      }
     }
-    this.setStorage(STORAGE_KEY_ASSIGNED_PLANS, storedPlans);
 
-    // If client assignment is updated, propagate to client record
+    const targetList = isTemplate ? this.trainerState.templates : this.trainerState.assignedPlans;
+    const idx = targetList.findIndex((p) => p.id === plan.id);
+    if (idx >= 0) {
+      targetList[idx] = plan;
+    } else {
+      targetList.push(plan);
+    }
+
     if (plan.clientUserId && plan.status === 'Active') {
-      const clients = this.getStorage<TrainerClientRecord[]>(
-        STORAGE_KEY_TRAINER_CLIENTS,
-        INITIAL_TRAINER_CLIENTS
+      this.trainerState.clients = this.trainerState.clients.map((c) =>
+        c.id === plan.clientUserId
+          ? { ...c, currentPlanId: plan.id, currentPlanName: plan.name, planStatus: 'Active' }
+          : c
       );
-      const client = clients.find(c => c.id === plan.clientUserId);
-      if (client) {
-        client.currentPlanId = plan.id;
-        client.currentPlanName = plan.name;
-        client.planStatus = 'Active';
-        this.setStorage(STORAGE_KEY_TRAINER_CLIENTS, clients);
-      }
+    }
+    this.notifyListeners();
 
-      // Reset client's cached today workout so new assigned plan loads immediately
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem(STORAGE_KEY_WORKOUT);
-      }
+    if (authService.isTrainer()) {
+      void apiClient
+        .post<{ plan: TrainerAssignedWorkoutPlan }>('/api/trainer/plans', plan)
+        .then((res) => {
+          if (res?.plan) {
+            const serverIsTemplate =
+              !res.plan.clientUserId || res.plan.clientName === 'Template Library';
+            const list = serverIsTemplate
+              ? this.trainerState.templates
+              : this.trainerState.assignedPlans;
+            const i = list.findIndex((p) => p.id === plan.id || p.id === res.plan.id);
+            if (i >= 0) list[i] = res.plan;
+            else list.push(res.plan);
+            if (res.plan.clientUserId && res.plan.status === 'Active') {
+              this.trainerState.clients = this.trainerState.clients.map((c) =>
+                c.id === res.plan.clientUserId
+                  ? { ...c, currentPlanId: res.plan.id, currentPlanName: res.plan.name, planStatus: 'Active' }
+                  : c
+              );
+            }
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('save workout plan', err, 'TRAINER'));
     }
 
     return plan;
@@ -1206,22 +1479,18 @@ class PortalDataService {
   ): TrainerAssignedWorkoutPlan {
     const plansResult = this.getTrainerWorkoutPlans();
     const allPlans = [...plansResult.templates, ...plansResult.assigned, ...plansResult.drafts];
-    const sourcePlan = allPlans.find(p => p.id === planId);
-    if (!sourcePlan) {
-      throw new Error('Plan not found');
-    }
+    const sourcePlan = allPlans.find((p) => p.id === planId);
+    if (!sourcePlan) throw new Error('Plan not found');
 
     const client = this.getClientById(clientId);
-    if (!client) {
-      throw new Error('Client not found');
-    }
+    if (!client) throw new Error('Client not found');
 
     const currentTrainer = authService.getCurrentUser() || DEMO_TRAINER;
+    const tempId = `plan-tmp-${Date.now()}`;
 
-    // Create a new customized assigned plan instance for the client
-    const assignedPlan: TrainerAssignedWorkoutPlan = {
-      ...sourcePlan,
-      id: `plan-${client.memberNumber.toLowerCase()}-${Date.now().toString().slice(-4)}`,
+    const optimisticPlan: TrainerAssignedWorkoutPlan = {
+      ...deepClone(sourcePlan),
+      id: tempId,
       version: (sourcePlan.version || 1) + 1,
       clientUserId: client.id,
       clientMemberNumber: client.memberNumber,
@@ -1232,30 +1501,54 @@ class PortalDataService {
       endDate,
       status: 'Active',
       isDemonstrationAssignment: false,
-      assignedAt: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-      updatedAt: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
+      assignedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      updatedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
     };
 
-    this.saveTrainerWorkoutPlan(assignedPlan);
-    return assignedPlan;
+    // Archive prior active plans locally for this client and insert optimistic plan
+    this.trainerState.assignedPlans = [
+      ...this.trainerState.assignedPlans.map((p) =>
+        p.clientUserId === client.id && p.status === 'Active' ? { ...p, status: 'Archived' as const } : p
+      ),
+      optimisticPlan,
+    ];
+    this.trainerState.clients = this.trainerState.clients.map((c) =>
+      c.id === client.id
+        ? { ...c, currentPlanId: tempId, currentPlanName: sourcePlan.name, planStatus: 'Active' }
+        : c
+    );
+    this.notifyListeners();
+
+    // Single authoritative API call (NO double-write!)
+    if (authService.isTrainer()) {
+      void apiClient
+        .post<{ plan: TrainerAssignedWorkoutPlan }>(`/api/trainer/plans/${planId}/assign`, {
+          clientId,
+          startDate,
+          endDate,
+        })
+        .then((res) => {
+          if (res?.plan) {
+            this.trainerState.assignedPlans = this.trainerState.assignedPlans.map((p) =>
+              p.id === tempId ? res.plan : p
+            );
+            this.trainerState.clients = this.trainerState.clients.map((c) =>
+              c.id === client.id
+                ? { ...c, currentPlanId: res.plan.id, currentPlanName: res.plan.name, planStatus: 'Active' }
+                : c
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('assign workout plan', err, 'TRAINER'));
+    }
+    return optimisticPlan;
   }
 
-  // --- Assessments & Progress ---
+  // --- Assessments & Weekly Checkups ---
   public getTrainerAssessments(trainerId?: string, clientId?: string): AssessmentRecord[] {
-    const tid = trainerId || DEMO_TRAINER.id;
-    const records = this.getStorage<AssessmentRecord[]>(
-      STORAGE_KEY_TRAINER_ASSESSMENTS,
-      INITIAL_ASSESSMENTS
-    );
-    return records.filter(a => {
+    const tid = trainerId || authService.getCurrentUser()?.id || DEMO_TRAINER.id;
+    return this.trainerState.assessments.filter((a) => {
       const matchTrainer = !tid || a.trainerId === tid;
       const matchClient = !clientId || a.clientId === clientId;
       return matchTrainer && matchClient;
@@ -1263,33 +1556,55 @@ class PortalDataService {
   }
 
   public recordAssessment(
-    assessmentData: Omit<AssessmentRecord, 'id'>
+    assessmentData: Omit<AssessmentRecord, 'id'> & { requestId?: string }
   ): AssessmentRecord {
-    const records = this.getStorage<AssessmentRecord[]>(
-      STORAGE_KEY_TRAINER_ASSESSMENTS,
-      INITIAL_ASSESSMENTS
-    );
+    const tempId = 'asmt-tmp-' + Date.now();
     const newRecord: AssessmentRecord = {
       ...assessmentData,
-      id: 'asmt-' + Date.now(),
+      id: tempId,
     };
-    records.unshift(newRecord);
-    this.setStorage(STORAGE_KEY_TRAINER_ASSESSMENTS, records);
+    this.trainerState.assessments = [newRecord, ...this.trainerState.assessments];
+    this.notifyListeners();
+
+    if (authService.isTrainer()) {
+      void apiClient
+        .post<{ assessment: AssessmentRecord; updatedRequest?: ServiceRequest | null }>(
+          '/api/trainer/assessments',
+          assessmentData
+        )
+        .then((res) => {
+          if (res?.assessment) {
+            this.trainerState.assessments = this.trainerState.assessments.map((a) =>
+              a.id === tempId ? res.assessment : a
+            );
+          }
+          if (res?.updatedRequest) {
+            this.trainerState.serviceRequests = this.trainerState.serviceRequests.map((r) =>
+              r.id === res.updatedRequest!.id ? res.updatedRequest! : r
+            );
+          }
+          this.notifyListeners();
+        })
+        .catch((err) => this.handleSyncError('record assessment', err, 'TRAINER'));
+    }
     return newRecord;
   }
 
-  // --- Weekly Health Checkups (Trainer -> Client -> Trainer) ---
   public sendWeeklyHealthCheckupRequest(
     clientId: string,
     clientName: string,
     memberNumber: string,
-    coachNotes?: string
+    coachNotes?: string,
+    checkupCycle?: string
   ): ServiceRequest {
-    const list = this.getServiceRequests();
+    const cycleLabel = (checkupCycle || 'Weekly Health & Recovery Checkup — Week 4').trim();
+    const currentTrainer = authService.getCurrentUser() || DEMO_TRAINER;
+    const tempId = 'req-chk-tmp-' + Date.now();
     const newReq: ServiceRequest = {
-      id: 'req-chk-' + Date.now(),
+      id: tempId,
+      userId: clientId,
       type: 'Health Checkup',
-      subject: 'Weekly Health & Progress Checkup',
+      subject: cycleLabel,
       status: 'Scheduled',
       createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       details: {
@@ -1297,37 +1612,51 @@ class PortalDataService {
         'Client Name': clientName,
         'Member Number': memberNumber,
         'Assessment Protocol': 'Weekly Health Checkup',
-        'Requested By': 'Coach Marcus Vance',
-        'Coach Instructions': coachNotes || 'Please submit your weekly body weight, energy rating, sleep quality, and any muscle soreness.',
+        'Requested By': currentTrainer.name,
+        'Coach Instructions':
+          coachNotes || 'Please submit your weekly body weight, energy rating, sleep quality, and any muscle soreness.',
         'Form Status': 'Pending Client Submission',
-        'Cycle': 'Weekly Checkup',
+        Cycle: cycleLabel,
       },
-      staffNotesVisibleToMember: coachNotes || 'Weekly checkup dispatched by Coach Marcus Vance. Please complete the form today.',
+      staffNotesVisibleToMember:
+        coachNotes || `Weekly checkup dispatched by ${currentTrainer.name}. Please complete the form today.`,
     };
-    list.unshift(newReq);
-    this.setStorage(STORAGE_KEY_REQUESTS, list);
+    this.trainerState.serviceRequests = [newReq, ...this.trainerState.serviceRequests];
+    this.notifyListeners();
 
-    // Also add a notification to client
-    const notifs = this.getNotifications();
-    notifs.unshift({
-      id: 'notif-chk-' + Date.now(),
-      title: 'Weekly Health Checkup Form Sent',
-      message: `Coach Marcus Vance requested your Weekly Health Checkup. Please submit your weight and recovery status.`,
-      category: 'workout',
-      timestamp: 'Just now',
-      read: false,
-    });
-    this.setStorage(STORAGE_KEY_NOTIFS, notifs);
+    if (authService.isTrainer()) {
+      void apiClient
+        .post<{ request: ServiceRequest }>('/api/trainer/checkups/request', {
+          clientId,
+          clientName,
+          memberNumber,
+          coachNotes,
+          checkupCycle: cycleLabel,
+        })
+        .then((res) => {
+          if (res?.request) {
+            this.trainerState.serviceRequests = this.trainerState.serviceRequests.map((r) =>
+              r.id === tempId ? res.request : r
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('dispatch weekly checkup', err, 'TRAINER'));
+    }
 
     return newReq;
   }
 
   public getPendingWeeklyCheckupForClient(clientId?: string): ServiceRequest | null {
-    const requests = this.getServiceRequests();
-    const target = requests.find(r => 
-      r.type === 'Health Checkup' && 
-      (r.status === 'Scheduled' || r.status === 'Submitted') &&
-      (!clientId || r.details?.['Client Name']?.toLowerCase().includes('alex') || r.details?.['Member Number'] === 'FC-84920')
+    const current = authService.getCurrentUser();
+    const targetId = clientId || current?.id;
+    const requests = this.clientState.serviceRequests;
+    const target = requests.find(
+      (r) =>
+        r.type === 'Health Checkup' &&
+        (r.status === 'Scheduled' || r.status === 'Submitted') &&
+        r.details?.['Assessment Protocol'] === 'Weekly Health Checkup' &&
+        (!targetId || !r.userId || r.userId === targetId || r.details?.['Client ID'] === targetId)
     );
     return target || null;
   }
@@ -1344,107 +1673,104 @@ class PortalDataService {
     workoutAdherence: string;
     athleteNotes?: string;
   }): AssessmentRecord {
-    // 1. Update any existing scheduled request for this client
-    const requests = this.getServiceRequests();
-    const req = requests.find(r => 
-      r.type === 'Health Checkup' && 
-      r.status === 'Scheduled' &&
-      (r.details?.['Client Name'] === submission.clientName || r.details?.['Member Number'] === submission.memberNumber)
-    );
-    if (req) {
-      req.status = 'Completed';
-      req.details['Current Weight'] = `${submission.currentWeight} lbs`;
-      req.details['Energy Level'] = `${submission.energyLevel}/10`;
-      req.details['Sleep & Recovery'] = submission.sleepQuality;
-      req.details['Soreness / Pain'] = submission.sorenessStatus === 'Yes' ? (submission.sorenessDetails || 'Reported') : 'None';
-      req.details['Weekly Adherence'] = submission.workoutAdherence;
-      req.details['Athlete Notes'] = submission.athleteNotes || 'None';
-      req.details['Form Status'] = 'Completed by Athlete';
-      this.setStorage(STORAGE_KEY_REQUESTS, requests);
-    } else {
-      requests.unshift({
-        id: 'req-chk-' + Date.now(),
-        type: 'Health Checkup',
-        subject: 'Weekly Health & Progress Checkup',
-        status: 'Completed',
-        createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        details: {
-          'Client Name': submission.clientName,
-          'Member Number': submission.memberNumber,
-          'Assessment Protocol': 'Weekly Health Checkup',
-          'Current Weight': `${submission.currentWeight} lbs`,
-          'Energy Level': `${submission.energyLevel}/10`,
-          'Sleep & Recovery': submission.sleepQuality,
-          'Soreness / Pain': submission.sorenessStatus === 'Yes' ? (submission.sorenessDetails || 'Reported') : 'None',
-          'Weekly Adherence': submission.workoutAdherence,
-          'Athlete Notes': submission.athleteNotes || 'None',
-          'Form Status': 'Completed by Athlete',
-        },
-        staffNotesVisibleToMember: 'Report received and submitted to Coach Marcus Vance.',
-      });
-      this.setStorage(STORAGE_KEY_REQUESTS, requests);
+    const currentUser = authService.getCurrentUser();
+    const trainerId = currentUser?.assignedTrainerId || 'tr-marcus';
+    const trainerName = currentUser?.assignedTrainerName || 'Coach Marcus Vance';
+
+    // Update local pending weekly checkup immediately
+    const pending = this.getPendingWeeklyCheckupForClient(submission.clientId);
+    if (pending) {
+      this.clientState.serviceRequests = this.clientState.serviceRequests.map((r) =>
+        r.id === pending.id
+          ? {
+              ...r,
+              status: 'Completed',
+              details: {
+                ...r.details,
+                'Current Weight': `${submission.currentWeight} lbs`,
+                'Energy Level': `${submission.energyLevel}/10`,
+                'Sleep & Recovery': submission.sleepQuality,
+                'Soreness / Pain':
+                  submission.sorenessStatus === 'Yes' ? submission.sorenessDetails || 'Reported' : 'None',
+                'Weekly Adherence': submission.workoutAdherence,
+                'Athlete Notes': submission.athleteNotes || 'None',
+                'Form Status': 'Completed by Athlete',
+              },
+            }
+          : r
+      );
     }
 
-    // 2. Create AssessmentRecord
-    const records = this.getStorage<AssessmentRecord[]>(
-      STORAGE_KEY_TRAINER_ASSESSMENTS,
-      INITIAL_ASSESSMENTS
-    );
     const newRecord: AssessmentRecord = {
       id: 'asmt-chk-' + Date.now(),
-      clientId: submission.clientId || 'usr-client-01',
-      clientName: submission.clientName || 'Alex Morgan',
-      clientMemberNumber: submission.memberNumber || 'FC-84920',
-      trainerId: 'tr-marcus',
-      trainerName: 'Coach Marcus Vance',
+      clientId: submission.clientId || currentUser?.id || 'usr-client-01',
+      clientName: submission.clientName || currentUser?.name || 'Alex Morgan',
+      clientMemberNumber: submission.memberNumber || currentUser?.memberNumber || 'FC-84920',
+      trainerId,
+      trainerName,
       date: new Date().toISOString().split('T')[0],
       type: 'Weekly Health Checkup',
       metrics: [
         { name: 'Current Weight', value: submission.currentWeight, unit: 'lbs' },
         { name: 'Energy Level', value: submission.energyLevel, unit: '/10' },
         { name: 'Sleep & Recovery', value: submission.sleepQuality, unit: 'Quality' },
-        { name: 'Soreness / Pain', value: submission.sorenessStatus === 'Yes' ? (submission.sorenessDetails || 'Reported') : 'None', unit: 'Status' },
+        {
+          name: 'Soreness / Pain',
+          value: submission.sorenessStatus === 'Yes' ? submission.sorenessDetails || 'Reported' : 'None',
+          unit: 'Status',
+        },
         { name: 'Weekly Adherence', value: submission.workoutAdherence, unit: 'Rating' },
       ],
-      observations: `Weekly checkup submitted by athlete. ${submission.sorenessStatus === 'Yes' ? `Athlete noted soreness: ${submission.sorenessDetails}.` : 'No acute soreness or joint restrictions reported.'}`,
-      memberVisibleSummary: `Weekly health checkup recorded on ${new Date().toLocaleDateString('en-US')}. Energy: ${submission.energyLevel}/10, Bodyweight: ${submission.currentWeight} lbs. ${submission.athleteNotes ? `Athlete notes: "${submission.athleteNotes}"` : ''}`,
-      privateTrainerNotes: `Self-reported athlete telemetry. Weight logged at ${submission.currentWeight} lbs. Check recovery before next heavy session.`,
+      observations: `Weekly checkup submitted by athlete.`,
+      memberVisibleSummary: `Weekly checkup recorded. Energy: ${submission.energyLevel}/10, Bodyweight: ${submission.currentWeight} lbs.`,
+      privateTrainerNotes: `Self-reported athlete telemetry.`,
       consentStatus: 'Consented & Verified',
     };
-    records.unshift(newRecord);
-    this.setStorage(STORAGE_KEY_TRAINER_ASSESSMENTS, records);
 
-    // 3. Add notification for coach
-    const notifs = this.getNotifications();
-    notifs.unshift({
-      id: 'notif-tr-' + Date.now(),
-      title: `Health Checkup Submitted: ${submission.clientName}`,
-      message: `${submission.clientName} submitted their Weekly Health Checkup (${submission.currentWeight} lbs, Energy ${submission.energyLevel}/10).`,
-      category: 'workout',
-      timestamp: 'Just now',
-      read: false,
-    });
-    this.setStorage(STORAGE_KEY_NOTIFS, notifs);
+    this.notifyListeners();
+
+    if (authService.isClient()) {
+      void apiClient
+        .post<{
+          ok: boolean;
+          assessmentId: string;
+          request?: ServiceRequest;
+          assessment?: ClientAssessmentSummary;
+        }>('/api/client/checkups/weekly', {
+          currentWeight: submission.currentWeight,
+          energyLevel: submission.energyLevel,
+          sleepQuality: submission.sleepQuality,
+          sorenessStatus: submission.sorenessStatus,
+          sorenessDetails: submission.sorenessDetails,
+          workoutAdherence: submission.workoutAdherence,
+          athleteNotes: submission.athleteNotes,
+        })
+        .then((res) => {
+          if (res?.request) {
+            const exists = this.clientState.serviceRequests.some((r) => r.id === res.request!.id);
+            this.clientState.serviceRequests = exists
+              ? this.clientState.serviceRequests.map((r) => (r.id === res.request!.id ? res.request! : r))
+              : [res.request, ...this.clientState.serviceRequests];
+          }
+          if (res?.assessment) {
+            this.clientState.assessments = [res.assessment, ...this.clientState.assessments];
+          }
+          this.notifyListeners();
+        })
+        .catch((err) => this.handleSyncError('submit weekly checkup', err, 'CLIENT'));
+    }
 
     return newRecord;
   }
 
   // --- Messages & Follow-ups ---
   public getTrainerConversations(trainerId?: string): TrainerConversation[] {
-    const tid = trainerId || DEMO_TRAINER.id;
-    const convos = this.getStorage<TrainerConversation[]>(
-      STORAGE_KEY_TRAINER_CONVERSATIONS,
-      INITIAL_TRAINER_CONVERSATIONS
-    );
-    return convos.filter(c => !tid || c.trainerId === tid);
+    const tid = trainerId || authService.getCurrentUser()?.id || DEMO_TRAINER.id;
+    return this.trainerState.conversations.filter((c) => !tid || c.trainerId === tid);
   }
 
   public getConversationMessages(conversationId: string): TrainerMessage[] {
-    const stored = this.getStorage<Record<string, TrainerMessage[]>>(
-      STORAGE_KEY_TRAINER_MESSAGES,
-      INITIAL_TRAINER_MESSAGES
-    );
-    return stored[conversationId] || [];
+    return this.trainerState.messages[conversationId] || [];
   }
 
   public sendTrainerMessage(
@@ -1452,45 +1778,33 @@ class PortalDataService {
     text: string,
     senderRole: 'TRAINER' | 'CLIENT' = 'TRAINER'
   ): TrainerMessage {
-    const stored = this.getStorage<Record<string, TrainerMessage[]>>(
-      STORAGE_KEY_TRAINER_MESSAGES,
-      INITIAL_TRAINER_MESSAGES
-    );
-    const convos = this.getTrainerConversations();
-    const conv = convos.find(c => c.id === conversationId);
-
+    const conv = this.trainerState.conversations.find((c) => c.id === conversationId);
     const currentUser = authService.getCurrentUser() || DEMO_TRAINER;
-    const senderName = currentUser.name;
-    const senderId = currentUser.id;
-    const receiverId = senderRole === 'TRAINER' ? conv?.clientId || 'client' : conv?.trainerId || 'trainer';
-    const receiverName = senderRole === 'TRAINER' ? conv?.clientName || 'Member' : 'Coach Marcus Vance';
 
     const newMsg: TrainerMessage = {
       id: 'msg-' + Date.now(),
       conversationId,
-      senderId,
-      senderName,
+      senderId: currentUser.id,
+      senderName: currentUser.name,
       senderRole,
-      receiverId,
-      receiverName,
+      receiverId: senderRole === 'TRAINER' ? conv?.clientId || 'client' : conv?.trainerId || 'trainer',
+      receiverName: senderRole === 'TRAINER' ? conv?.clientName || 'Member' : 'Coach Marcus Vance',
       text: text.trim(),
       timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
       read: true,
     };
 
-    if (!stored[conversationId]) {
-      stored[conversationId] = [];
-    }
-    stored[conversationId].push(newMsg);
-    this.setStorage(STORAGE_KEY_TRAINER_MESSAGES, stored);
-
-    // Update conversation preview
+    const existing = this.trainerState.messages[conversationId] || [];
+    this.trainerState.messages = {
+      ...this.trainerState.messages,
+      [conversationId]: [...existing, newMsg],
+    };
     if (conv) {
-      conv.lastMessage = text.trim();
-      conv.lastMessageTime = newMsg.timestamp;
-      this.setStorage(STORAGE_KEY_TRAINER_CONVERSATIONS, convos);
+      this.trainerState.conversations = this.trainerState.conversations.map((c) =>
+        c.id === conversationId ? { ...c, lastMessage: text.trim(), lastMessageTime: newMsg.timestamp } : c
+      );
     }
-
+    this.notifyListeners();
     return newMsg;
   }
 
@@ -1498,110 +1812,100 @@ class PortalDataService {
     trainerId?: string,
     filter: 'All' | 'Today' | 'Overdue' | 'Completed' = 'All'
   ): FollowUpTask[] {
-    const tid = trainerId || DEMO_TRAINER.id;
-    const tasks = this.getStorage<FollowUpTask[]>(
-      STORAGE_KEY_TRAINER_FOLLOWUPS,
-      INITIAL_FOLLOW_UPS
-    );
-    let list = tasks.filter(t => !tid || t.trainerId === tid);
-
+    const tid = trainerId || authService.getCurrentUser()?.id || DEMO_TRAINER.id;
+    let list = this.trainerState.followUps.filter((t) => !tid || t.trainerId === tid);
     if (filter === 'Today') {
-      list = list.filter(t => t.dueDate === 'Today' && t.status === 'Open');
+      list = list.filter((t) => t.dueDate === 'Today' && t.status === 'Open');
     } else if (filter === 'Overdue') {
-      list = list.filter(t => t.status === 'Open' && (t.dueDate === 'Yesterday' || t.dueDate.includes('Oct')));
+      list = list.filter((t) => t.status === 'Open' && (t.dueDate === 'Yesterday' || t.dueDate.includes('Oct')));
     } else if (filter === 'Completed') {
-      list = list.filter(t => t.status === 'Completed');
+      list = list.filter((t) => t.status === 'Completed');
     }
-
     return list;
   }
 
-  public createFollowUpTask(
-    taskData: Omit<FollowUpTask, 'id' | 'createdAt'>
-  ): FollowUpTask {
-    const tasks = this.getStorage<FollowUpTask[]>(
-      STORAGE_KEY_TRAINER_FOLLOWUPS,
-      INITIAL_FOLLOW_UPS
-    );
+  public createFollowUpTask(taskData: Omit<FollowUpTask, 'id' | 'createdAt'>): FollowUpTask {
+    const tempId = 'tsk-tmp-' + Date.now();
     const newTask: FollowUpTask = {
       ...taskData,
-      id: 'tsk-' + Date.now(),
-      createdAt: new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
+      id: tempId,
+      createdAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
     };
-    tasks.unshift(newTask);
-    this.setStorage(STORAGE_KEY_TRAINER_FOLLOWUPS, tasks);
+    this.trainerState.followUps = [newTask, ...this.trainerState.followUps];
+    this.notifyListeners();
+
+    if (authService.isTrainer()) {
+      void apiClient
+        .post<{ ok: boolean; id: string; task?: FollowUpTask }>('/api/trainer/followups', taskData)
+        .then((res) => {
+          if (res?.task) {
+            this.trainerState.followUps = this.trainerState.followUps.map((t) =>
+              t.id === tempId ? res.task! : t
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('create follow-up task', err, 'TRAINER'));
+    }
     return newTask;
   }
 
   public toggleFollowUpTask(taskId: string): FollowUpTask | null {
-    const tasks = this.getStorage<FollowUpTask[]>(
-      STORAGE_KEY_TRAINER_FOLLOWUPS,
-      INITIAL_FOLLOW_UPS
-    );
-    const task = tasks.find(t => t.id === taskId);
-    if (!task) return null;
+    const existing = this.trainerState.followUps.find((t) => t.id === taskId);
+    if (!existing) return null;
 
-    task.status = task.status === 'Open' ? 'Completed' : 'Open';
-    if (task.status === 'Completed') {
-      task.completedAt = new Date().toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      });
-    } else {
-      task.completedAt = undefined;
+    const nextStatus = existing.status === 'Open' ? 'Completed' : 'Open';
+    const updated: FollowUpTask = {
+      ...existing,
+      status: nextStatus,
+      completedAt:
+        nextStatus === 'Completed'
+          ? new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+          : undefined,
+    };
+    this.trainerState.followUps = this.trainerState.followUps.map((t) => (t.id === taskId ? updated : t));
+    this.notifyListeners();
+
+    if (authService.isTrainer()) {
+      void apiClient
+        .patch<{ ok: boolean; task?: FollowUpTask }>(`/api/trainer/followups/${taskId}/toggle`)
+        .then((res) => {
+          if (res?.task) {
+            this.trainerState.followUps = this.trainerState.followUps.map((t) =>
+              t.id === taskId ? res.task! : t
+            );
+            this.notifyListeners();
+          }
+        })
+        .catch((err) => this.handleSyncError('toggle follow-up task', err, 'TRAINER'));
     }
-
-    this.setStorage(STORAGE_KEY_TRAINER_FOLLOWUPS, tasks);
-    return task;
+    return updated;
   }
 
   public getTrainerDashboardStats(trainerId?: string) {
-    const tid = trainerId || DEMO_TRAINER.id;
+    const tid = trainerId || authService.getCurrentUser()?.id || DEMO_TRAINER.id;
     const clients = this.getTrainerClients(tid);
-    const todayStr = new Date().toISOString().split('T')[0];
-    const allTodaySessions = this.getTrainerSessions(tid).filter(
-      s => s.date === todayStr || s.date.includes('2026')
-    );
-    const completedSessions = allTodaySessions.filter(s => s.attendanceStatus === 'Attended');
-    const followUps = this.getTrainerFollowUps(tid).filter(t => t.status === 'Open');
+    const allSessions = this.getTrainerSessions(tid);
+    const completedSessions = allSessions.filter((s) => s.attendanceStatus === 'Attended');
+    const followUps = this.getTrainerFollowUps(tid).filter((t) => t.status === 'Open');
 
-    const alerts = [
-      {
-        id: 'alt-01',
-        type: 'Plan Review',
-        title: 'Workout Plan Review Due',
-        subtitle: 'Alex Morgan completed Week 4. Review 3s eccentric cadence.',
+    const alerts = clients
+      .filter((c) => c.needsFollowUp)
+      .slice(0, 3)
+      .map((c, idx) => ({
+        id: `alt-${idx + 1}`,
+        type: c.planStatus === 'Active' ? 'Plan Review' : 'Assessment',
+        title: `Follow-up: ${c.name}`,
+        subtitle: c.followUpReason || `${c.name} (${c.memberNumber}) requires coach review.`,
         linkTab: 'clients',
-        linkId: 'usr-client-01',
-      },
-      {
-        id: 'alt-02',
-        type: 'Session Alert',
-        title: 'Check Missed Session',
-        subtitle: 'David Miller missed Tuesday ring session. Check wrist tendon recovery.',
-        linkTab: 'schedule',
-        linkId: 'usr-client-03',
-      },
-      {
-        id: 'alt-03',
-        type: 'Assessment',
-        title: 'Trimester 2 Screening',
-        subtitle: 'Sarah Jenkins scheduled for prenatal mobility check.',
-        linkTab: 'assessments',
-        linkId: 'usr-client-02',
-      },
-    ];
+        linkId: c.id,
+      }));
 
     return {
-      todaySessionsCount: allTodaySessions.length || 5,
-      assignedClientsCount: clients.length || 4,
-      completedSessionsCount: completedSessions.length || 1,
-      followUpsCount: followUps.length || 3,
+      todaySessionsCount: allSessions.length,
+      assignedClientsCount: clients.length,
+      completedSessionsCount: completedSessions.length,
+      followUpsCount: followUps.length,
       alerts,
     };
   }

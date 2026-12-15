@@ -10,6 +10,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { apiClient } from '../services/apiClient';
 
 export interface ChatMessage {
   id: string;
@@ -279,7 +280,7 @@ Every member receives a dedicated coaching assessment upon joining!`,
     };
   };
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const text = (textToSend || inputText).trim();
     if (!text || isTyping) return;
 
@@ -294,8 +295,21 @@ Every member receives a dedicated coaching assessment upon joining!`,
     setInputText('');
     setIsTyping(true);
 
-    // Simulate realistic coach bot typing latency
-    setTimeout(() => {
+    try {
+      const response = await apiClient.post<{ text: string; actions?: ChatMessage['actions'] }>(
+        '/api/public/chat',
+        { query: text },
+        { skipAuth: true }
+      );
+      const botMessage: ChatMessage = {
+        id: 'bot-' + Date.now(),
+        sender: 'bot',
+        text: response.text,
+        timestamp: 'Just now',
+        actions: response.actions,
+      };
+      setMessages((prev) => [...prev, botMessage]);
+    } catch {
       const response = generateBotResponse(text);
       const botMessage: ChatMessage = {
         id: 'bot-' + Date.now(),
@@ -305,8 +319,9 @@ Every member receives a dedicated coaching assessment upon joining!`,
         actions: response.actions,
       };
       setMessages((prev) => [...prev, botMessage]);
+    } finally {
       setIsTyping(false);
-    }, prefersReducedMotion ? 100 : 500);
+    }
   };
 
   const handleActionClick = (action: NonNullable<ChatMessage['actions']>[number]) => {

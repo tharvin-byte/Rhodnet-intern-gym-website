@@ -11,10 +11,12 @@ import {
   Send,
   Dumbbell,
   Activity,
+  UserCheck,
 } from 'lucide-react';
 import type { User as AuthUser } from '../../../types/auth';
 import type {
   TrainerAssignedWorkoutPlan,
+  TrainerClientRecord,
   PlanDaySession,
   PrescribedExercise,
   PrescribedExerciseSet,
@@ -26,6 +28,7 @@ import { toast } from 'sonner';
 interface WorkoutPlanEditorProps {
   initialPlan?: TrainerAssignedWorkoutPlan | null;
   currentUser: AuthUser;
+  clients: TrainerClientRecord[];
   onBack: () => void;
   onPreview: (plan: TrainerAssignedWorkoutPlan) => void;
   onSave: (plan: TrainerAssignedWorkoutPlan, asDraft: boolean) => void;
@@ -135,10 +138,27 @@ const DEFAULT_DAYS: PlanDaySession[] = [
 export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
   initialPlan,
   currentUser,
+  clients,
   onBack,
   onPreview,
   onSave,
 }) => {
+  // Assignment Target State ('' = Reusable Template Library)
+  const [assignedClientId, setAssignedClientId] = useState<string>(
+    initialPlan?.clientUserId || ''
+  );
+  const [startDate, setStartDate] = useState<string>(
+    initialPlan?.startDate || new Date().toISOString().split('T')[0]
+  );
+  const [endDate, setEndDate] = useState<string>(
+    initialPlan?.endDate ||
+      new Date(Date.now() + (initialPlan?.durationWeeks || 8) * 7 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split('T')[0]
+  );
+
+  const selectedClient = clients.find((c) => c.id === assignedClientId) || null;
+
   // Plan Metadata State
   const [name, setName] = useState(initialPlan?.name || 'New Mesocycle Training Program');
   const [description, setDescription] = useState(
@@ -191,6 +211,23 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
   };
 
   const buildPlanObject = (status: 'Active' | 'Draft'): TrainerAssignedWorkoutPlan => {
+    const resolvedClient = clients.find((c) => c.id === assignedClientId);
+    const resolvedClientUserId = resolvedClient
+      ? resolvedClient.id
+      : assignedClientId && initialPlan?.clientUserId === assignedClientId
+      ? initialPlan.clientUserId
+      : '';
+    const resolvedClientName = resolvedClient
+      ? resolvedClient.name
+      : resolvedClientUserId
+      ? initialPlan?.clientName || 'Assigned Athlete'
+      : 'Template Library';
+    const resolvedClientMemberNumber = resolvedClient
+      ? resolvedClient.memberNumber
+      : resolvedClientUserId
+      ? initialPlan?.clientMemberNumber || ''
+      : '';
+
     return {
       id: initialPlan?.id || `plan-custom-${Date.now().toString().slice(-6)}`,
       version: (initialPlan?.version || 0) + 1,
@@ -201,18 +238,18 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
       difficulty,
       targetMuscleGroups: selectedMuscles,
       trainingFrequency: `${days.filter((d) => !d.isRestDay).length} Days / Week`,
-      clientUserId: initialPlan?.clientUserId || '',
-      clientMemberNumber: initialPlan?.clientMemberNumber || '',
-      clientName: initialPlan?.clientName || 'Template Library',
+      clientUserId: resolvedClientUserId,
+      clientMemberNumber: resolvedClientMemberNumber,
+      clientName: resolvedClientName,
       trainerId: currentUser.id,
       trainerName: currentUser.name,
       trainerTitle: 'Head Strength & Biomechanics Coach',
       durationWeeks,
       currentWeek: initialPlan?.currentWeek || 1,
       weeklySplitName: weeklySplitName.trim(),
-      startDate: initialPlan?.startDate || new Date().toISOString().split('T')[0],
+      startDate: startDate || new Date().toISOString().split('T')[0],
       endDate:
-        initialPlan?.endDate ||
+        endDate ||
         new Date(Date.now() + durationWeeks * 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       status: status,
       days: days.map((d) => ({
@@ -220,7 +257,7 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
         exercises: d.isRestDay ? [] : d.exercises,
       })),
       phases: enablePhases ? phases : undefined,
-      isTemplate: !initialPlan?.clientUserId,
+      isTemplate: !resolvedClientUserId,
       assignedAt: initialPlan?.assignedAt || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       updatedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
     };
@@ -488,7 +525,7 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
             className="px-5 py-2.5 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-black font-black text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-lg shadow-[#f97316]/20 transition-all hover:scale-[1.02]"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Save & Publish</span>
+            <span>{selectedClient ? `Save & Assign to ${selectedClient.name.split(' ')[0]}` : 'Save & Publish'}</span>
           </button>
         </div>
       </div>
@@ -510,6 +547,71 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
+          {/* Assign To Athlete / Template Library Selector */}
+          <div className="md:col-span-12 p-4 rounded-2xl bg-black/40 border border-[#f97316]/25 space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className={selectedClient ? 'md:col-span-6 space-y-1' : 'md:col-span-12 space-y-1'}>
+                <label className="flex items-center gap-1.5 text-[#f97316] font-bold uppercase text-[11px]">
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Assign Workout Plan To *</span>
+                </label>
+                <select
+                  value={assignedClientId}
+                  onChange={(e) => setAssignedClientId(e.target.value)}
+                  className="w-full bg-[#121217] border border-white/15 rounded-xl p-3 text-white text-sm font-semibold focus:outline-none focus:border-[#f97316]"
+                >
+                  <option value="">Save as Reusable Template (Template Library — Unassigned)</option>
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.memberNumber}) — {c.goal}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedClient && (
+                <>
+                  <div className="md:col-span-3 space-y-1">
+                    <label className="block text-zinc-300 font-bold uppercase text-[11px]">
+                      Start Date
+                    </label>
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="w-full bg-[#121217] border border-white/15 rounded-xl p-2.5 text-white text-xs focus:outline-none focus:border-[#f97316]"
+                    />
+                  </div>
+                  <div className="md:col-span-3 space-y-1">
+                    <label className="block text-zinc-300 font-bold uppercase text-[11px]">
+                      Target End Date
+                    </label>
+                    <input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full bg-[#121217] border border-white/15 rounded-xl p-2.5 text-white text-xs focus:outline-none focus:border-[#f97316]"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between flex-wrap gap-2 text-[11px]">
+              {selectedClient ? (
+                <span className="text-emerald-400 font-medium flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Publishing will immediately sync this plan &amp; Day 1 workout to{' '}
+                  <strong className="text-white">{selectedClient.name}</strong>&apos;s Client Portal (My Fitness &amp; Home).
+                </span>
+              ) : (
+                <span className="text-zinc-400">
+                  Select an athlete above to publish directly to their portal, or leave unassigned to store in My Templates.
+                </span>
+              )}
+            </div>
+          </div>
+
           <div className="md:col-span-8 space-y-1">
             <label className="block text-zinc-300 font-bold uppercase text-[11px]">
               Plan Name *

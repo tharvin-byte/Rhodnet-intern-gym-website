@@ -44,7 +44,9 @@ export const TrainerClientsPage: React.FC<TrainerClientsPageProps> = ({
 
   useEffect(() => {
     loadClients();
-  }, [currentUser]);
+    const unsub = portalDataService.subscribe(loadClients);
+    return () => unsub();
+  }, [currentUser.id]);
 
   useEffect(() => {
     if (initialSelectedClientId) {
@@ -64,8 +66,8 @@ export const TrainerClientsPage: React.FC<TrainerClientsPageProps> = ({
   const clientAssessments: AssessmentRecord[] = selectedClient
     ? portalDataService.getTrainerAssessments(currentUser.id, selectedClient.id)
     : [];
-  const clientWorkoutHistory: WorkoutHistoryRecord[] = selectedClient?.id === 'usr-client-01'
-    ? portalDataService.getWorkoutHistory()
+  const clientWorkoutHistory: WorkoutHistoryRecord[] = selectedClient
+    ? portalDataService.getClientWorkoutHistory(selectedClient.id)
     : [];
 
   const handleAddNote = (e: React.FormEvent) => {
@@ -431,75 +433,148 @@ export const TrainerClientsPage: React.FC<TrainerClientsPageProps> = ({
           {/* Subtab 2: Workout Plan */}
           {profileSubTab === 'workout' && (
             <div className="space-y-6">
-              {clientPlan ? (
-                <div className="bg-[#121217] rounded-3xl p-6 border border-white/5 space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5">
-                    <div>
-                      <span className="text-[10px] font-black uppercase text-[#f97316] block">
-                        Prescribed Mesocycle (Version {clientPlan.version})
-                      </span>
-                      <h3 className="text-xl font-black text-white">{clientPlan.name}</h3>
-                      <p className="text-xs text-zinc-400 mt-1 max-w-2xl">{clientPlan.description}</p>
+              {clientPlan ? (() => {
+                const completedLogByDay = new Map<number, WorkoutHistoryRecord>();
+                clientWorkoutHistory.forEach((h) => {
+                  if (
+                    h.status === 'Completed' &&
+                    typeof h.dayNumber === 'number' &&
+                    (!h.planId || h.planId === clientPlan.id) &&
+                    !completedLogByDay.has(h.dayNumber)
+                  ) {
+                    completedLogByDay.set(h.dayNumber, h);
+                  }
+                });
+                const trainingDays = clientPlan.days.filter((d) => !d.isRestDay);
+                const completedCount = trainingDays.filter((d) => completedLogByDay.has(d.dayNumber)).length;
+                const progressPct =
+                  trainingDays.length > 0 ? Math.round((completedCount / trainingDays.length) * 100) : 0;
+                const nextPendingDayNum = trainingDays.find((d) => !completedLogByDay.has(d.dayNumber))?.dayNumber;
+
+                return (
+                  <div className="bg-[#121217] rounded-3xl p-6 border border-white/5 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5">
+                      <div>
+                        <span className="text-[10px] font-black uppercase text-[#f97316] block">
+                          Prescribed Mesocycle (Version {clientPlan.version})
+                        </span>
+                        <h3 className="text-xl font-black text-white">{clientPlan.name}</h3>
+                        <p className="text-xs text-zinc-400 mt-1 max-w-2xl">{clientPlan.description}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-bold text-white block">Week {clientPlan.currentWeek} of {clientPlan.durationWeeks}</span>
+                        <span className="text-[11px] text-zinc-500 font-mono">{clientPlan.startDate} to {clientPlan.endDate}</span>
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-xs font-bold text-white block">Week {clientPlan.currentWeek} of {clientPlan.durationWeeks}</span>
-                      <span className="text-[11px] text-zinc-500 font-mono">{clientPlan.startDate} to {clientPlan.endDate}</span>
-                    </div>
-                  </div>
 
-                  {/* Days Split Cards */}
-                  <div className="space-y-4">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-zinc-400">
-                      Weekly Training Split ({clientPlan.days.length} Days Defined by Coach)
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {clientPlan.days.map((day) => (
-                        <div
-                          key={day.dayNumber}
-                          className={`p-4 rounded-2xl border ${
-                            day.isRestDay
-                              ? 'bg-zinc-950/40 border-dashed border-white/10'
-                              : 'bg-white/5 border-white/5'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-black uppercase text-[#f97316]">
-                              {day.dayLabel} {day.dayOfWeek ? `(${day.dayOfWeek})` : ''}
-                            </span>
-                            <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
-                              day.isRestDay
-                                ? 'bg-zinc-800 text-zinc-400'
-                                : 'bg-[#f97316]/20 text-[#f97316]'
-                            }`}>
-                              {day.isRestDay ? 'Rest Day' : day.estimatedDuration}
-                            </span>
-                          </div>
-
-                          <h5 className="font-bold text-sm text-white mb-2">{day.sessionTitle}</h5>
-
-                          {day.isRestDay ? (
-                            <p className="text-[11px] text-zinc-400">
-                              Scheduled active recovery. No strenuous loading.
-                            </p>
-                          ) : (
-                            <div className="space-y-1.5 text-xs text-zinc-300">
-                              <span className="text-[10px] uppercase text-zinc-500 font-semibold block">
-                                {day.exercises.length} Prescribed Exercises:
-                              </span>
-                              {day.exercises.map((ex) => (
-                                <div key={ex.id} className="flex justify-between py-1 border-b border-white/5 text-[11px]">
-                                  <span className="font-medium text-white">{ex.name}</span>
-                                  <span className="text-zinc-400">{ex.prescribedSets.length} sets</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                    {/* Split Completion Bar */}
+                    <div className="p-3.5 rounded-2xl bg-black/40 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-xs">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <span className="text-zinc-300 font-medium">
+                          Athlete Progress:{' '}
+                          <strong className="text-emerald-400">
+                            {completedCount} of {trainingDays.length} Training Days Completed
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2.5 sm:w-52">
+                        <div className="flex-1 h-2 bg-zinc-900 rounded-full overflow-hidden border border-white/10">
+                          <div
+                            className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full transition-all duration-500"
+                            style={{ width: `${progressPct}%` }}
+                          />
                         </div>
-                      ))}
+                        <span className="text-[11px] font-mono font-bold text-emerald-400 w-9 text-right">
+                          {progressPct}%
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Days Split Cards */}
+                    <div className="space-y-4">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-zinc-400">
+                        Weekly Training Split ({clientPlan.days.length} Days Defined by Coach)
+                      </h4>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {clientPlan.days.map((day) => {
+                          const completedLog = !day.isRestDay ? completedLogByDay.get(day.dayNumber) : undefined;
+                          const isUpNext = !day.isRestDay && !completedLog && day.dayNumber === nextPendingDayNum;
+
+                          return (
+                            <div
+                              key={day.dayNumber}
+                              className={`p-4 rounded-2xl border transition-all ${
+                                completedLog
+                                  ? 'bg-emerald-500/10 border-emerald-500/35'
+                                  : isUpNext
+                                  ? 'bg-[#f97316]/10 border-[#f97316]/40'
+                                  : day.isRestDay
+                                  ? 'bg-zinc-950/40 border-dashed border-white/10'
+                                  : 'bg-white/5 border-white/5'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 mb-2">
+                                <span
+                                  className={`text-xs font-black uppercase ${
+                                    completedLog ? 'text-emerald-400' : 'text-[#f97316]'
+                                  }`}
+                                >
+                                  {day.dayLabel} {day.dayOfWeek ? `(${day.dayOfWeek})` : ''}
+                                </span>
+                                {completedLog ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[10px] font-black uppercase">
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                    Completed
+                                  </span>
+                                ) : isUpNext ? (
+                                  <span className="px-2 py-0.5 rounded bg-[#f97316] text-black text-[10px] font-black uppercase">
+                                    Up Next
+                                  </span>
+                                ) : day.isRestDay ? (
+                                  <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[10px] font-black uppercase">
+                                    Rest Day
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded bg-white/10 text-zinc-300 text-[10px] font-bold uppercase">
+                                    Upcoming
+                                  </span>
+                                )}
+                              </div>
+
+                              <h5 className="font-bold text-sm text-white mb-2">{day.sessionTitle}</h5>
+
+                              {day.isRestDay ? (
+                                <p className="text-[11px] text-zinc-400">
+                                  Scheduled active recovery. No strenuous loading.
+                                </p>
+                              ) : (
+                                <div className="space-y-1.5 text-xs text-zinc-300">
+                                  <span className="text-[10px] uppercase text-zinc-500 font-semibold block">
+                                    {day.exercises.length} Prescribed Exercises • {day.estimatedDuration}
+                                  </span>
+                                  {day.exercises.map((ex) => (
+                                    <div key={ex.id} className="flex justify-between py-1 border-b border-white/5 text-[11px]">
+                                      <span className="font-medium text-white">{ex.name}</span>
+                                      <span className="text-zinc-400">{ex.prescribedSets.length} sets</span>
+                                    </div>
+                                  ))}
+                                  {completedLog && (
+                                    <div className="mt-2 pt-2 border-t border-emerald-500/20 flex items-center justify-between text-[10px] text-emerald-300 font-mono">
+                                      <span>Logged: {completedLog.date}</span>
+                                      <span className="font-bold">{completedLog.tonnage}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : (
+                );
+              })() : (
                 <div className="p-12 rounded-3xl bg-[#121217] border border-white/5 text-center text-zinc-500">
                   <Dumbbell className="w-10 h-10 mx-auto mb-3 opacity-30 text-[#f97316]" />
                   <h4 className="text-base font-bold text-white mb-1">No Workout Plan Assigned</h4>
@@ -540,8 +615,8 @@ export const TrainerClientsPage: React.FC<TrainerClientsPageProps> = ({
                       <thead>
                         <tr className="border-b border-white/5 text-[10px] font-black uppercase text-zinc-500">
                           <th className="pb-3">Date</th>
-                          <th className="pb-3">Session Name</th>
-                          <th className="pb-3">Duration</th>
+                          <th className="pb-3">Day &amp; Session</th>
+                          <th className="pb-3">Exercises / Duration</th>
                           <th className="pb-3">Volume Tonnage</th>
                           <th className="pb-3 text-right">Status</th>
                         </tr>
@@ -549,12 +624,29 @@ export const TrainerClientsPage: React.FC<TrainerClientsPageProps> = ({
                       <tbody className="divide-y divide-white/5">
                         {clientWorkoutHistory.map((h) => (
                           <tr key={h.id} className="hover:bg-white/5">
-                            <td className="py-3 text-white font-mono">{h.date}</td>
-                            <td className="py-3 text-white font-bold">{h.name}</td>
-                            <td className="py-3 text-zinc-400">{h.duration}</td>
-                            <td className="py-3 text-[#f97316] font-bold">{h.tonnage}</td>
-                            <td className="py-3 text-right">
-                              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">
+                            <td className="py-3 text-zinc-300 font-mono whitespace-nowrap">{h.date}</td>
+                            <td className="py-3">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {h.dayNumber && (
+                                  <span className="px-2 py-0.5 rounded bg-[#f97316]/15 border border-[#f97316]/30 text-[#f97316] font-mono font-bold text-[10px]">
+                                    Day {h.dayNumber}
+                                  </span>
+                                )}
+                                <span className="text-white font-bold">{h.name}</span>
+                              </div>
+                              {h.memberNotes && (
+                                <p className="text-[11px] text-zinc-400 italic mt-1">
+                                  Athlete note: &ldquo;{h.memberNotes}&rdquo;
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-3 text-zinc-400 whitespace-nowrap">
+                              {h.exercisesCount} exercises • {h.duration}
+                            </td>
+                            <td className="py-3 text-[#f97316] font-bold whitespace-nowrap">{h.tonnage}</td>
+                            <td className="py-3 text-right whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
+                                <CheckCircle2 className="w-3 h-3" />
                                 {h.status}
                               </span>
                             </td>

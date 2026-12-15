@@ -37,14 +37,19 @@ export const WorkoutDetailPage: React.FC<WorkoutDetailPageProps> = ({
   const [memberNotes, setMemberNotes] = useState<string>('');
 
   useEffect(() => {
-    const loaded = portalDataService.getWorkoutById(workoutId) || portalDataService.getTodayWorkout();
-    if (loaded) {
-      setWorkout(loaded);
-      if (loaded.exercises && loaded.exercises[0]) {
-        setRestSecondsRemaining(loaded.exercises[0].restSeconds);
-        setInitialRestDuration(loaded.exercises[0].restSeconds);
+    const syncWorkout = () => {
+      const loaded = portalDataService.getWorkoutById(workoutId) || portalDataService.getTodayWorkout();
+      if (loaded) {
+        setWorkout(loaded);
+        if (loaded.exercises && loaded.exercises[0]) {
+          setRestSecondsRemaining((prev) => (prev === 90 ? loaded.exercises[0].restSeconds : prev));
+          setInitialRestDuration(loaded.exercises[0].restSeconds);
+        }
       }
-    }
+    };
+    syncWorkout();
+    const unsub = portalDataService.subscribe(syncWorkout);
+    return () => unsub();
   }, [workoutId]);
 
   // Timer Interval
@@ -110,7 +115,8 @@ export const WorkoutDetailPage: React.FC<WorkoutDetailPageProps> = ({
 
     const pct = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
     updated.progressPercent = pct;
-    updated.status = pct === 100 ? 'Completed' : pct > 0 ? 'In Progress' : 'Not Started';
+    // Keep status as 'In Progress' until the athlete explicitly clicks Finish Session
+    updated.status = pct > 0 ? 'In Progress' : 'Not Started';
 
     setWorkout({ ...updated });
     portalDataService.updateWorkout(updated);
@@ -185,11 +191,16 @@ export const WorkoutDetailPage: React.FC<WorkoutDetailPageProps> = ({
           </span>
           <button
             type="button"
+            disabled={workout.status === 'Completed'}
             onClick={() => setIsFinishModalOpen(true)}
-            className="py-2 px-4 rounded-xl bg-white/10 hover:bg-[#f97316] text-white hover:text-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer border border-white/10 hover:border-transparent flex items-center gap-1.5"
+            className={`py-2 px-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all border flex items-center gap-1.5 ${
+              workout.status === 'Completed'
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 cursor-default'
+                : 'bg-white/10 hover:bg-[#f97316] text-white hover:text-black cursor-pointer border-white/10 hover:border-transparent'
+            }`}
           >
             <Check className="w-3.5 h-3.5" />
-            <span>Finish Session</span>
+            <span>{workout.status === 'Completed' ? 'Session Completed' : 'Finish Session'}</span>
           </button>
         </div>
       </div>
@@ -454,7 +465,7 @@ export const WorkoutDetailPage: React.FC<WorkoutDetailPageProps> = ({
               </span>
             </div>
             <p className="text-xs text-zinc-200 leading-relaxed mb-4">
-              "Keep the rib cage pinned down during both horizontal and incline presses. Do not allow your lower back to over-arch at lockout."
+              &ldquo;{workout.trainerNotes || activeEx?.trainerNotes || activeEx?.instructions || 'Maintain controlled tempo, full range of motion, and steady breathing across every working set.'}&rdquo;
             </p>
             <div className="pt-3 border-t border-white/5 flex items-center justify-between text-[11px] text-zinc-400 font-mono">
               <span>Biometric Load Sync</span>
@@ -465,11 +476,20 @@ export const WorkoutDetailPage: React.FC<WorkoutDetailPageProps> = ({
           {/* Bottom Action: Finish Workout Trigger */}
           <button
             type="button"
+            disabled={workout.status === 'Completed'}
             onClick={() => setIsFinishModalOpen(true)}
-            className="w-full py-4 rounded-2xl bg-white/10 hover:bg-[#f97316] text-white hover:text-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer border border-white/10 hover:border-transparent flex items-center justify-center gap-2 shadow-lg"
+            className={`w-full py-4 rounded-2xl font-black text-xs uppercase tracking-wider transition-all border flex items-center justify-center gap-2 shadow-lg ${
+              workout.status === 'Completed'
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30 cursor-default'
+                : 'bg-white/10 hover:bg-[#f97316] text-white hover:text-black cursor-pointer border-white/10 hover:border-transparent'
+            }`}
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>Finish Workout &amp; Save Metrics</span>
+            <span>
+              {workout.status === 'Completed'
+                ? 'Workout Completed & Logged'
+                : 'Finish Workout & Save Metrics'}
+            </span>
           </button>
         </div>
       </div>

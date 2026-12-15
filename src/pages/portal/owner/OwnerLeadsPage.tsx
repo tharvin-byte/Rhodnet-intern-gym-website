@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search,
   Plus,
@@ -38,21 +38,28 @@ export const OwnerLeadsPage: React.FC<OwnerLeadsPageProps> = ({
   const [selectedLead, setSelectedLead] = useState<LeadItem | null>(null);
   const [isNewLeadOpen, setIsNewLeadOpen] = useState(false);
   const [isConvertOpen, setIsConvertOpen] = useState(false);
-  const [convertPlan, setConvertPlan] = useState('Elite Athletic All-Access');
+  const [convertPlan, setConvertPlan] = useState('Elite Plan');
 
   // Form state for New Lead
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [branch, setBranch] = useState(selectedBranchId === 'all' ? 'br-downtown' : selectedBranchId);
-  const [interestedPlan, setInterestedPlan] = useState('Elite Athletic All-Access');
+  const [interestedPlan, setInterestedPlan] = useState('Premium Plan');
   const [source, setSource] = useState<LeadItem['source']>('Website Form');
   const [assignedStaff, setAssignedStaff] = useState('Coach Marcus Vance');
   const [notes, setNotes] = useState('');
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const unsub = ownerDataService.subscribe(() => setSyncTick((t) => t + 1));
+    return () => unsub();
+  }, []);
 
   const branches = ownerDataService.getBranches();
   const leads = ownerDataService.getLeads(selectedBranchId);
   const plans = ownerDataService.getMembershipPlans();
+  const trainers = ownerDataService.getStaff().filter((s) => s.role === 'Trainer');
 
   const filteredLeads = leads.filter((l) => {
     return (
@@ -586,10 +593,15 @@ export const OwnerLeadsPage: React.FC<OwnerLeadsPageProps> = ({
                     onChange={(e) => setAssignedStaff(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-white outline-none focus:border-amber-400 cursor-pointer"
                   >
-                    <option value="Coach Marcus Vance">Coach Marcus Vance</option>
-                    <option value="Sarah Lin">Sarah Lin</option>
-                    <option value="David Chen">David Chen</option>
-                    <option value="Emily Torres">Emily Torres</option>
+                    {trainers.length > 0 ? (
+                      trainers.map((t) => (
+                        <option key={t.id} value={t.name}>
+                          {t.name} ({t.branchName})
+                        </option>
+                      ))
+                    ) : (
+                      <option value="Coach Marcus Vance">Coach Marcus Vance</option>
+                    )}
                   </select>
                 </div>
 
@@ -620,6 +632,119 @@ export const OwnerLeadsPage: React.FC<OwnerLeadsPageProps> = ({
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* =========================================================================
+          MODAL: LEAD DETAILS (When selectedLead is opened without Convert)
+          ========================================================================= */}
+      <AnimatePresence>
+        {selectedLead && !isConvertOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setSelectedLead(null)}
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="relative w-full max-w-lg bg-[#121217] border border-white/10 rounded-3xl shadow-2xl p-6 space-y-4 text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                    Lead Profile • {selectedLead.source}
+                  </span>
+                  <h3 className="text-xl font-black uppercase text-white font-teko">
+                    {selectedLead.name}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setSelectedLead(null)}
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white bg-white/5 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 bg-zinc-950/80 p-4 rounded-2xl border border-white/5">
+                <div>
+                  <span className="text-[10px] uppercase text-zinc-500 block">Email</span>
+                  <span className="text-white font-mono">{selectedLead.email}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase text-zinc-500 block">Phone</span>
+                  <span className="text-white">{selectedLead.phone || 'N/A'}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase text-zinc-500 block">Branch</span>
+                  <span className="text-white">{selectedLead.branchName}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase text-zinc-500 block">Interested Plan</span>
+                  <span className="text-amber-400 font-bold">{selectedLead.interestedPlan}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase text-zinc-500 block">Assigned Staff</span>
+                  <span className="text-white">{selectedLead.assignedStaffName}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase text-zinc-500 block">Next Follow-Up</span>
+                  <span className="text-white font-mono">{selectedLead.nextFollowUpDate}</span>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-white/5">
+                <span className="text-[10px] uppercase text-zinc-500 block mb-1">Inquiry Notes</span>
+                <p className="text-zinc-300 leading-relaxed">{selectedLead.notes}</p>
+              </div>
+
+              <div>
+                <label className="block text-zinc-400 font-bold uppercase mb-1">Pipeline Stage</label>
+                <select
+                  value={selectedLead.stage}
+                  onChange={(e) => {
+                    const nextStage = e.target.value as LeadItem['stage'];
+                    handleStageChange(selectedLead, nextStage);
+                    setSelectedLead({ ...selectedLead, stage: nextStage });
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-white outline-none focus:border-amber-400 cursor-pointer"
+                >
+                  {STAGES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="pt-3 border-t border-white/10 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedLead(null)}
+                  className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+                {selectedLead.stage !== 'Converted' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConvertPlan(selectedLead.interestedPlan || plans[0]?.name || 'Premium Plan');
+                      setIsConvertOpen(true);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-green-500 hover:bg-green-400 text-black font-black uppercase tracking-wider cursor-pointer"
+                  >
+                    Convert to Member
+                  </button>
+                )}
+              </div>
             </motion.div>
           </div>
         )}

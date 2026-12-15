@@ -1,5 +1,6 @@
 import type { User as AuthUser } from '../types/auth';
 import type { PortalTab } from '../components/portal/PortalShell';
+import { apiClient } from './apiClient';
 import { portalDataService } from './portalDataService';
 
 export interface ChatActionLink {
@@ -26,11 +27,19 @@ export interface ChatThread {
 
 const getThreadsKey = (userId: string) => `fitclub_chatgpt_threads_${userId}`;
 
-/**
- * Backend-ready Client Chatbot Service.
- * Currently resolves responses locally using live portalDataService state.
- * To integrate a real backend later, replace `generateAssistantReply` with a fetch/SSE call.
- */
+function getAuthToken(): string | null {
+  try {
+    const raw =
+      sessionStorage.getItem('fitclub_tab_session') ||
+      localStorage.getItem('fitclub_client_session');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: string };
+    return parsed.token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 class ChatbotService {
   getThreads(userId: string): ChatThread[] {
     try {
@@ -40,7 +49,7 @@ class ChatbotService {
         if (Array.isArray(parsed)) return parsed;
       }
     } catch {
-      // ignore storage errors
+      // ignore
     }
     return [];
   }
@@ -49,7 +58,7 @@ class ChatbotService {
     try {
       localStorage.setItem(getThreadsKey(userId), JSON.stringify(threads));
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }
 
@@ -62,161 +71,157 @@ class ChatbotService {
     };
   }
 
-  /**
-   * Generates a context-aware assistant reply.
-   * Replace this method body with `fetch('/api/chat', ...)` when connecting your backend.
-   */
-  async generateAssistantReply(
+  async fetchThreadsFromApi(userId: string): Promise<ChatThread[]> {
+    const res = await apiClient.get<{ threads: ChatThread[] }>('/api/client/chat/threads');
+    if (Array.isArray(res.threads) && res.threads.length > 0) {
+      this.saveThreads(userId, res.threads);
+    }
+    return res.threads;
+  }
+
+  async createThreadOnApi(): Promise<ChatThread> {
+    const res = await apiClient.post<{ thread: ChatThread }>('/api/client/chat/threads');
+    return res.thread;
+  }
+
+  async deleteThreadOnApi(threadId: string): Promise<void> {
+    await apiClient.delete(`/api/client/chat/threads/${threadId}`).catch(() => undefined);
+  }
+
+  private async consumeSseStream(
+    url: string,
+    body: unknown | undefined,
+    onToken: (token: string) => void
+  ): Promise<{ id: string; content: string; timestamp: string; actions?: ChatActionLink[]; threadTitle?: string }> {
+    const token = getAuthToken();
+    const res = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    if (!res.ok || !res.body) {
+      throw new Error(`Stream request failed (${res.status})`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finalPayload: {
+      id: string;
+      content: string;
+      timestamp: string;
+      actions?: ChatActionLink[];
+      threadTitle?: string;
+    } = {
+      id: `msg-a-${Date.now()}`,
+      content: '',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const events = buffer.split('\n\n');
+      buffer = events.pop() || '';
+
+      for (const evt of events) {
+        const lines = evt.split('\n');
+        let eventName = 'message';
+        let dataStr = '';
+        for (const line of lines) {
+          if (line.startsWith('event:')) eventName = line.slice(6).trim();
+          else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const parsed = JSON.parse(dataStr);
+        if (eventName === 'token' && typeof parsed.token === 'string') {
+          onToken(parsed.token);
+        } else if (eventName === 'done') {
+          finalPayload = parsed;
+        }
+      }
+    }
+
+    return finalPayload;
+  }
+
+  async streamMessage(
+    threadId: string,
+    content: string,
+    currentUser: AuthUser,
+    onToken: (token: string) => void
+  ): Promise<{ id: string; content: string; timestamp: string; actions?: ChatActionLink[]; threadTitle?: string }> {
+    try {
+      return await this.consumeSseStream(
+        `/api/client/chat/threads/${threadId}/messages`,
+        { content },
+        onToken
+      );
+    } catch {
+      const fallback = await this.generateLocalFallback(content, currentUser);
+      onToken(fallback.content);
+      return {
+        id: `msg-a-${Date.now()}`,
+        content: fallback.content,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        actions: fallback.actions,
+      };
+    }
+  }
+
+  async streamRegenerate(
+    threadId: string,
+    lastUserContent: string,
+    currentUser: AuthUser,
+    onToken: (token: string) => void
+  ): Promise<{ id: string; content: string; timestamp: string; actions?: ChatActionLink[] }> {
+    try {
+      return await this.consumeSseStream(
+        `/api/client/chat/threads/${threadId}/regenerate`,
+        undefined,
+        onToken
+      );
+    } catch {
+      const fallback = await this.generateLocalFallback(lastUserContent, currentUser);
+      onToken(fallback.content);
+      return {
+        id: `msg-a-${Date.now()}`,
+        content: fallback.content,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        actions: fallback.actions,
+      };
+    }
+  }
+
+  private async generateLocalFallback(
     query: string,
     currentUser: AuthUser
   ): Promise<{ content: string; actions?: ChatActionLink[] }> {
-    // Simulate natural network latency before backend integration
-    await new Promise((resolve) => setTimeout(resolve, 420));
-
-    const q = query.toLowerCase();
     const todayWorkout = portalDataService.getTodayWorkout();
-    const assignedPlan = portalDataService.getAssignedPlanForClient(currentUser.id);
-    const bookings = portalDataService.getBookings();
-    const nextBooking = bookings.find((b) => b.status === 'Confirmed');
-    const availableClasses = portalDataService.getAvailableClasses();
     const membership = portalDataService.getMembership();
-    const pendingCheckup = portalDataService.getPendingWeeklyCheckupForClient(currentUser.id);
+    const q = query.toLowerCase();
 
-    // 1. Today's workout & execution
-    if (q.includes('today') || q.includes('workout') || q.includes('exercise')) {
-      if (q.includes('log') || q.includes('timer') || q.includes('rest')) {
-        return {
-          content: `Inside **Workout Execution**, tap any exercise card to view its **prescribed sets, weight, and trainer cues**.\n\n• Enter your actual **Weight** and **Reps** for each set.\n• Tap the check circle to mark a set complete — this automatically starts the **Recovery Rest Timer** (with Pause, Reset, and +30s controls).\n• Click **Finish Session** when done to save your metrics to **My Fitness**.`,
-          actions: [
-            ...(todayWorkout
-              ? [{ label: "Launch Today's Workout", actionType: 'open_workout' as const, payload: todayWorkout.id }]
-              : []),
-            { label: 'Open My Fitness', actionType: 'navigate_tab', tab: 'fitness' },
-          ],
-        };
-      }
-
-      if (!todayWorkout) {
-        return {
-          content: `You don't have an active workout scheduled for today — it may be a scheduled recovery day. Check **My Fitness** to inspect your full training split.`,
-          actions: [{ label: 'Open My Fitness', actionType: 'navigate_tab', tab: 'fitness' }],
-        };
-      }
-
+    if (q.includes('workout') || q.includes('today')) {
       return {
-        content: `Your workout for today is **${todayWorkout.title}** (${todayWorkout.category} · ${todayWorkout.estimatedDuration}).\n\n• **Status:** ${todayWorkout.status} (${todayWorkout.progressPercent}% complete)\n• **Exercises:** ${todayWorkout.exercises.length} prescribed movements\n• **Coach:** ${todayWorkout.trainerName || currentUser.assignedTrainerName || 'Coach Marcus Vance'}`,
-        actions: [
-          {
-            label:
-              todayWorkout.status === 'In Progress'
-                ? 'Resume Active Workout'
-                : todayWorkout.status === 'Completed'
-                ? 'Review Completed Workout'
-                : "Start Today's Workout",
-            actionType: 'open_workout',
-            payload: todayWorkout.id,
-          },
-          { label: 'View Split in My Fitness', actionType: 'navigate_tab', tab: 'fitness' },
-        ],
+        content: todayWorkout
+          ? `Your workout for today is **${todayWorkout.title}** (${todayWorkout.status}, ${todayWorkout.progressPercent}% complete).`
+          : `Check **My Fitness** to view your training split.`,
+        actions: todayWorkout
+          ? [{ label: "View Today's Workout", actionType: 'open_workout', payload: todayWorkout.id }]
+          : [{ label: 'Open My Fitness', actionType: 'navigate_tab', tab: 'fitness' }],
       };
     }
 
-    // 2. Active training split / mesocycle
-    if (q.includes('split') || q.includes('mesocycle') || q.includes('program') || q.includes('progress')) {
-      if (assignedPlan) {
-        return {
-          content: `You are on **${assignedPlan.name}** (**${assignedPlan.weeklySplitName}**), assigned by **${assignedPlan.trainerName}**.\n\n• **Timeline:** Week ${assignedPlan.currentWeek} of ${assignedPlan.durationWeeks}\n• **Goal:** ${assignedPlan.fitnessGoal || assignedPlan.coachingObjective || 'Strength & Hypertrophy'}\n• **Weekly Structure:** ${assignedPlan.days.filter((d) => !d.isRestDay).length} training days · ${assignedPlan.days.filter((d) => d.isRestDay).length} rest days`,
-          actions: [
-            { label: 'Open My Fitness', actionType: 'navigate_tab', tab: 'fitness' },
-            ...(todayWorkout
-              ? [{ label: "Launch Today's Workout", actionType: 'open_workout' as const, payload: todayWorkout.id }]
-              : []),
-          ],
-        };
-      }
-
-      return {
-        content: `Your coach hasn't published a custom mesocycle split to your account yet. You can request a **Health & Movement Assessment** in **Member Services** to get a tailored program.`,
-        actions: [
-          { label: 'Open My Fitness', actionType: 'navigate_tab', tab: 'fitness' },
-          { label: 'Open Member Services', actionType: 'navigate_tab', tab: 'services' },
-        ],
-      };
-    }
-
-    // 3. Schedule, bookings & classes
-    if (q.includes('book') || q.includes('schedule') || q.includes('class') || q.includes('session') || q.includes('next')) {
-      const openClasses = availableClasses.filter((c) => !c.isBooked && c.spotsRemaining > 0);
-      if (q.includes('class') || q.includes('available')) {
-        const list = openClasses
-          .slice(0, 3)
-          .map((c) => `• **${c.title}** — ${c.date} at ${c.startTime} (${c.spotsRemaining} spots left)`)
-          .join('\n');
-        return {
-          content:
-            openClasses.length > 0
-              ? `Here are open group classes you can reserve right now:\n\n${list}`
-              : `All featured group classes are currently booked or full. Check **Schedule & Activity** for the latest openings.`,
-          actions: [{ label: 'Explore Classes & Book', actionType: 'navigate_tab', tab: 'schedule' }],
-        };
-      }
-
-      return {
-        content: nextBooking
-          ? `Your next confirmed session is **${nextBooking.sessionTitle}** (${nextBooking.type}) on **${nextBooking.date}** from **${nextBooking.startTime} – ${nextBooking.endTime}** with **${nextBooking.trainerName}** at **${nextBooking.location}**.`
-          : `You don't have any upcoming confirmed sessions right now. Head to **Schedule & Activity** to reserve a class or coaching slot.`,
-        actions: [{ label: 'Open Schedule & Activity', actionType: 'navigate_tab', tab: 'schedule' }],
-      };
-    }
-
-    // 4. Membership & billing
-    if (
-      q.includes('membership') ||
-      q.includes('plan') ||
-      q.includes('renew') ||
-      q.includes('billing') ||
-      q.includes('receipt') ||
-      q.includes('invoice') ||
-      q.includes('pause') ||
-      q.includes('cancel') ||
-      q.includes('upgrade')
-    ) {
-      return {
-        content: `Your active membership is **${membership.planName}** (**${membership.planTier} Tier** · **${membership.status}**).\n\n• **Rate:** ${membership.monthlyRate} (${membership.billingCycle})\n• **Next Renewal:** ${membership.renewalDate}\n\nIn **Membership**, you can view your Digital QR Pass, switch plans or billing cycles, request a pause (up to ${membership.pausePolicy.maxDaysPerYear} days/year), or print invoice receipts.`,
-        actions: [{ label: 'Open Membership & Billing', actionType: 'navigate_tab', tab: 'membership' }],
-      };
-    }
-
-    // 5. Weekly Health Checkup & Member Services
-    if (q.includes('checkup') || q.includes('health') || q.includes('assessment') || q.includes('par-q')) {
-      return {
-        content: pendingCheckup
-          ? `You have a **Weekly Health Checkup** request waiting from **${currentUser.assignedTrainerName || 'your coach'}**. You can submit your weight, energy, sleep, soreness, and adherence from your **Home** dashboard, or book a full 4-section **Health & Movement Assessment** in **Member Services**.`
-          : `You're all caught up on your Weekly Health Checkup! Whenever you want to schedule a formal **Health & Movement Assessment**, head to **Member Services**.`,
-        actions: [
-          { label: 'Go to Home Dashboard', actionType: 'navigate_tab', tab: 'home' },
-          { label: 'Open Member Services', actionType: 'navigate_tab', tab: 'services' },
-        ],
-      };
-    }
-
-    if (q.includes('coach') || q.includes('trainer') || q.includes('issue') || q.includes('equipment') || q.includes('broken') || q.includes('support')) {
-      return {
-        content: `You can handle all concierge and facility requests inside **Member Services**:\n\n• **Change Coach**: Request a new primary trainer.\n• **Report Facility Issue**: Log broken equipment or cleanliness issues (supports QR tags like *Bench 04*).\n• **Member Support**: Message front-desk operations and track ticket status.`,
-        actions: [{ label: 'Open Member Services', actionType: 'navigate_tab', tab: 'services' }],
-      };
-    }
-
-    // 6. General fallback
     return {
-      content: `I'm synced with your FitClub member account (**${currentUser.memberNumber}**). You can ask me about:\n\n• **Today's workout**, exercise cues, or your **training split**\n• **Upcoming bookings** and **available group classes**\n• **Membership tier, renewals, pause policy, or invoices**\n• **Weekly Health Checkups**, **coach changes**, or **equipment reports**`,
-      actions: [
-        ...(todayWorkout
-          ? [{ label: "View Today's Workout", actionType: 'open_workout' as const, payload: todayWorkout.id }]
-          : [{ label: 'Open My Fitness', actionType: 'navigate_tab' as const, tab: 'fitness' as const }]),
-        { label: 'Open Schedule', actionType: 'navigate_tab', tab: 'schedule' },
-        { label: 'Member Services', actionType: 'navigate_tab', tab: 'services' },
-      ],
+      content: `I'm synced with **${currentUser.name}** (${membership.planName}). Ask about your workout, schedule, or membership.`,
+      actions: [{ label: 'Open Membership', actionType: 'navigate_tab', tab: 'membership' }],
     };
   }
 }

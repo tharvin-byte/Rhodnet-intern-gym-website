@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { apiClient } from '../services/apiClient';
 
 export const ContactCTA: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
@@ -45,16 +46,22 @@ export const ContactCTA: React.FC = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
 
     setIsSubmitting(true);
-
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      await apiClient.post('/api/public/leads', formData, { skipAuth: true });
       setIsSubmitted(true);
-    }, 500);
+    } catch (err) {
+      setErrors((prev) => ({
+        ...prev,
+        message: err instanceof Error ? err.message : 'Unable to send inquiry right now.',
+      }));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleReset = () => {

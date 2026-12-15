@@ -207,6 +207,8 @@ export interface ClassSession {
   title: string;
   type: string;
   trainerName: string;
+  branchId?: string;
+  branchName?: string;
   date: string;
   startTime: string;
   endTime: string;
@@ -270,7 +272,8 @@ export interface PaymentReceipt {
 
 export interface ServiceRequest {
   id: string;
-  type: 'Change Coach' | 'Health Checkup' | 'Member Support';
+  userId?: string;
+  type: 'Change Coach' | 'Health Checkup' | 'Member Support' | 'Membership Pause' | 'Membership Cancellation';
   subject: string;
   status: 'Submitted' | 'Under Review' | 'Scheduled' | 'Resolved' | 'Completed' | 'Declined';
   createdAt: string;
@@ -280,15 +283,37 @@ export interface ServiceRequest {
 
 export interface IssueTicket {
   id: string;
+  userId?: string;
+  branchId?: string;
   equipmentOrLocation: string;
   qrCode?: string;
   category: 'Broken Equipment' | 'Cleanliness' | 'Damaged Facility' | 'Safety Concern' | 'Other';
-  priority: 'Low' | 'Medium' | 'High';
+  priority: 'Low' | 'Medium' | 'High' | 'Urgent';
   description: string;
   status: 'Submitted' | 'Under Review' | 'In Progress' | 'Resolved' | 'Closed';
   createdAt: string;
   adminNotes?: string;
   staffNotesVisibleToMember?: string;
+}
+
+export interface CoachOption {
+  id: string;
+  name: string;
+  specialization: string;
+  branchId: string;
+  branchName: string;
+  status: string;
+}
+
+export interface ClientAssessmentSummary {
+  id: string;
+  date: string;
+  type: string;
+  trainerName: string;
+  metrics: AssessmentMetricItem[];
+  memberVisibleSummary: string;
+  nextReviewDate?: string;
+  consentStatus: string;
 }
 
 export interface NotificationItem {
@@ -297,6 +322,7 @@ export interface NotificationItem {
   message: string;
   category: 'booking' | 'membership' | 'workout' | 'announcement' | 'ticket';
   timestamp: string;
+  createdAt?: string;
   read: boolean;
   actionUrl?: string;
 }

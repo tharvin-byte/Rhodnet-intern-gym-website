@@ -44,6 +44,7 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
     openCreateModalInitially ? 'editor' : 'list'
   );
   const [activeTab, setActiveTab] = useState<'assigned' | 'templates' | 'drafts'>('assigned');
+  const [showArchivedAssigned, setShowArchivedAssigned] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlanDetailTab, setSelectedPlanDetailTab] = useState<
     'overview' | 'split' | 'prescriptions' | 'clients' | 'history'
@@ -74,24 +75,37 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
     setPlans(fetchedPlans);
     setClients(fetchedClients);
 
-    // Keep selected plan valid
-    if (selectedPlan) {
+    const activeAssigned = fetchedPlans.assigned.filter((p) => p.status === 'Active');
+    const defaultPlan =
+      activeAssigned[0] || fetchedPlans.assigned[0] || fetchedPlans.templates[0] || null;
+
+    // Functional update avoids stale closure resetting the user's selected plan on re-hydration
+    setSelectedPlan((prev) => {
+      if (!prev) return defaultPlan;
       const all = [...fetchedPlans.assigned, ...fetchedPlans.templates, ...fetchedPlans.drafts];
-      const found = all.find((p) => p.id === selectedPlan.id);
-      setSelectedPlan(found || fetchedPlans.assigned[0] || fetchedPlans.templates[0] || null);
-    } else {
-      setSelectedPlan(fetchedPlans.assigned[0] || fetchedPlans.templates[0] || null);
-    }
+      const found = all.find((p) => p.id === prev.id);
+      if (found) return found;
+      // If an optimistic temp plan ID was swapped for the server ID, select the newest active plan for that client
+      if (prev.clientUserId) {
+        const clientActive = activeAssigned.find((p) => p.clientUserId === prev.clientUserId);
+        if (clientActive) return clientActive;
+      }
+      return defaultPlan;
+    });
   };
 
   useEffect(() => {
     loadData();
-  }, [currentUser]);
+    const unsub = portalDataService.subscribe(loadData);
+    return () => unsub();
+  }, [currentUser.id]);
 
-  // Metric computations
-  const totalAssignedPlans = plans.assigned.length;
+  // Metric computations (focus on live Active assigned programs)
+  const activeAssignedPlans = plans.assigned.filter((p) => p.status === 'Active');
+  const archivedAssignedPlans = plans.assigned.filter((p) => p.status !== 'Active');
+  const totalAssignedPlans = activeAssignedPlans.length;
   const activeClientsCount = new Set(
-    plans.assigned.map((p) => p.clientUserId).filter(Boolean)
+    activeAssignedPlans.map((p) => p.clientUserId).filter(Boolean)
   ).size;
   const availableTemplatesCount = plans.templates.length;
   const draftPlansCount = plans.drafts.length;
@@ -99,7 +113,9 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
   // Filter plans based on active tab & search query
   const currentList =
     activeTab === 'assigned'
-      ? plans.assigned
+      ? showArchivedAssigned
+        ? plans.assigned
+        : activeAssignedPlans
       : activeTab === 'templates'
       ? plans.templates
       : plans.drafts;
@@ -137,7 +153,18 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
       }),
     };
     portalDataService.saveTrainerWorkoutPlan(updated);
-    toast.success(asDraft ? 'Plan saved as Draft' : 'Workout Plan published successfully!');
+    if (asDraft) {
+      toast.success('Plan saved as Draft');
+      setActiveTab('drafts');
+    } else if (updated.clientUserId) {
+      toast.success(
+        `Workout Plan "${updated.name}" published and assigned to ${updated.clientName}!`
+      );
+      setActiveTab('assigned');
+    } else {
+      toast.success('Workout Plan published to My Templates!');
+      setActiveTab('templates');
+    }
     loadData();
     setSelectedPlan(updated);
     setViewMode('list');
@@ -161,7 +188,15 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
       }),
     };
     portalDataService.saveTrainerWorkoutPlan(published);
-    toast.success('Workout Plan published! You can now assign it to athletes.');
+    if (published.clientUserId) {
+      toast.success(
+        `Workout Plan "${published.name}" published and assigned to ${published.clientName}!`
+      );
+      setActiveTab('assigned');
+    } else {
+      toast.success('Workout Plan published! You can now assign it to athletes.');
+      setActiveTab('templates');
+    }
     loadData();
     setSelectedPlan(published);
     setViewMode('list');
@@ -233,6 +268,7 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
       <WorkoutPlanEditor
         initialPlan={editingPlan}
         currentUser={currentUser}
+        clients={clients}
         onBack={() => setViewMode('list')}
         onPreview={handlePreviewFromEditor}
         onSave={handleSaveFromEditor}
@@ -354,7 +390,7 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
                 : 'text-zinc-400 hover:text-white'
             }`}
           >
-            Assigned Plans ({plans.assigned.length})
+            Assigned Plans ({activeAssignedPlans.length})
           </button>
           <button
             onClick={() => setActiveTab('templates')}
@@ -378,16 +414,33 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
           </button>
         </div>
 
-        {/* Search Bar */}
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
-          <input
-            type="text"
-            placeholder={`Search ${activeTab}...`}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#121217] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#f97316]"
-          />
+        {/* Search Bar + Archived Toggle */}
+        <div className="flex items-center gap-2 w-full md:w-auto">
+          {activeTab === 'assigned' && archivedAssignedPlans.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowArchivedAssigned((prev) => !prev)}
+              className={`px-3 py-2.5 rounded-xl border text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                showArchivedAssigned
+                  ? 'bg-white/15 border-white/25 text-white'
+                  : 'bg-[#121217] border-white/10 text-zinc-400 hover:text-white'
+              }`}
+            >
+              {showArchivedAssigned
+                ? `Hide Archived (${archivedAssignedPlans.length})`
+                : `Show Archived (${archivedAssignedPlans.length})`}
+            </button>
+          )}
+          <div className="relative flex-1 md:w-72">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+            <input
+              type="text"
+              placeholder={`Search ${activeTab}...`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-[#121217] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#f97316]"
+            />
+          </div>
         </div>
       </div>
 
@@ -731,63 +784,113 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
               {/* SUBTAB CONTENT */}
               <div className="space-y-4">
                 {/* SUBTAB 1: WEEKLY SPLIT */}
-                {selectedPlanDetailTab === 'split' && (
-                  <div className="space-y-3">
-                    {selectedPlan.days.map((day) => (
-                      <div
-                        key={day.dayNumber}
-                        className={`p-4 rounded-2xl border transition-all ${
-                          day.isRestDay
-                            ? 'bg-black/30 border-white/5 opacity-80'
-                            : 'bg-black/50 border-white/10 hover:border-white/20'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-3">
-                            <span className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center font-teko font-black text-sm text-[#f97316]">
-                              D{day.dayNumber}
-                            </span>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] text-zinc-500 uppercase font-bold">
-                                  {day.dayOfWeek || `Day ${day.dayNumber}`}
+                {selectedPlanDetailTab === 'split' && (() => {
+                  const assignedHistory = selectedPlan.clientUserId
+                    ? portalDataService.getClientWorkoutHistory(selectedPlan.clientUserId)
+                    : [];
+                  const completedDaySet = new Set(
+                    assignedHistory
+                      .filter(
+                        (h) =>
+                          h.status === 'Completed' &&
+                          typeof h.dayNumber === 'number' &&
+                          (!h.planId || h.planId === selectedPlan.id)
+                      )
+                      .map((h) => h.dayNumber as number)
+                  );
+                  const nextDayNum = selectedPlan.days.find(
+                    (d) => !d.isRestDay && !completedDaySet.has(d.dayNumber)
+                  )?.dayNumber;
+
+                  return (
+                    <div className="space-y-3">
+                      {selectedPlan.days.map((day) => {
+                        const isCompleted =
+                          Boolean(selectedPlan.clientUserId) &&
+                          !day.isRestDay &&
+                          completedDaySet.has(day.dayNumber);
+                        const isUpNext =
+                          Boolean(selectedPlan.clientUserId) &&
+                          !day.isRestDay &&
+                          !isCompleted &&
+                          day.dayNumber === nextDayNum;
+
+                        return (
+                          <div
+                            key={day.dayNumber}
+                            className={`p-4 rounded-2xl border transition-all ${
+                              isCompleted
+                                ? 'bg-emerald-500/10 border-emerald-500/35'
+                                : isUpNext
+                                ? 'bg-[#f97316]/10 border-[#f97316]/35'
+                                : day.isRestDay
+                                ? 'bg-black/30 border-white/5 opacity-80'
+                                : 'bg-black/50 border-white/10 hover:border-white/20'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-3">
+                                <span
+                                  className={`w-8 h-8 rounded-xl border flex items-center justify-center font-teko font-black text-sm ${
+                                    isCompleted
+                                      ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400'
+                                      : 'bg-white/5 border-white/10 text-[#f97316]'
+                                  }`}
+                                >
+                                  {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : `D${day.dayNumber}`}
                                 </span>
+                                <div>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-[10px] text-zinc-500 uppercase font-bold">
+                                      {day.dayOfWeek || `Day ${day.dayNumber}`}
+                                    </span>
+                                    {isCompleted ? (
+                                      <span className="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-black uppercase">
+                                        <CheckCircle2 className="w-2.5 h-2.5" />
+                                        Completed
+                                      </span>
+                                    ) : isUpNext ? (
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#f97316] text-black font-black uppercase">
+                                        Up Next
+                                      </span>
+                                    ) : day.isRestDay ? (
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 font-bold uppercase">
+                                        {day.recoveryType || 'Scheduled Rest'}
+                                      </span>
+                                    ) : (
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#f97316]/10 text-[#f97316] font-bold uppercase">
+                                        {selectedPlan.clientUserId ? 'Upcoming' : day.category || 'Resistance'}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h4 className="text-white font-black text-sm uppercase">
+                                    {day.sessionTitle || (day.isRestDay ? 'Rest & Recovery Day' : 'Workout Session')}
+                                  </h4>
+                                </div>
+                              </div>
+
+                              <div className="text-right text-[11px] text-zinc-400">
                                 {day.isRestDay ? (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 font-bold uppercase">
-                                    {day.recoveryType || 'Scheduled Rest'}
-                                  </span>
+                                  <span className="text-zinc-500">Systemic Rest</span>
                                 ) : (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#f97316]/10 text-[#f97316] font-bold uppercase">
-                                    {day.category || 'Resistance'}
+                                  <span className="font-semibold text-white">
+                                    {day.exercises?.length || 0} Exercises • {day.estimatedDuration || '50 Mins'}
                                   </span>
                                 )}
                               </div>
-                              <h4 className="text-white font-black text-sm uppercase">
-                                {day.sessionTitle || (day.isRestDay ? 'Rest & Recovery Day' : 'Workout Session')}
-                              </h4>
                             </div>
-                          </div>
 
-                          <div className="text-right text-[11px] text-zinc-400">
-                            {day.isRestDay ? (
-                              <span className="text-zinc-500">Systemic Rest</span>
-                            ) : (
-                              <span className="font-semibold text-white">
-                                {day.exercises?.length || 0} Exercises • {day.estimatedDuration || '50 Mins'}
-                              </span>
+                            {day.trainerDayNotes && (
+                              <p className="mt-2 text-[11px] text-zinc-400 bg-white/5 p-2 rounded-xl italic border border-white/5">
+                                "{day.trainerDayNotes}"
+                              </p>
                             )}
                           </div>
-                        </div>
-
-                        {day.trainerDayNotes && (
-                          <p className="mt-2 text-[11px] text-zinc-400 bg-white/5 p-2 rounded-xl italic border border-white/5">
-                            "{day.trainerDayNotes}"
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
 
                 {/* SUBTAB 2: EXERCISE PRESCRIPTIONS */}
                 {selectedPlanDetailTab === 'prescriptions' && (
@@ -1015,51 +1118,97 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
                   </div>
                 )}
 
-                {/* SUBTAB 5: PROGRESS & PERFORMANCE */}
-                {selectedPlanDetailTab === 'history' && (
-                  <div className="space-y-4 text-xs">
-                    <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h4 className="text-white font-bold text-xs uppercase flex items-center gap-1.5">
-                          <Activity className="w-4 h-4 text-emerald-400" />
-                          <span>Athlete Performance & Completion Logs</span>
-                        </h4>
-                        <span className="text-[10px] text-zinc-500">Live Client Sync</span>
-                      </div>
+                {/* SUBTAB 5: PROGRESS & PERFORMANCE (LIVE SQLITE SYNC) */}
+                {selectedPlanDetailTab === 'history' && (() => {
+                  const clientHistory = selectedPlan.clientUserId
+                    ? portalDataService.getClientWorkoutHistory(selectedPlan.clientUserId)
+                    : [];
+                  const planLogs = clientHistory.filter(
+                    (h) => !h.planId || h.planId === selectedPlan.id
+                  );
+                  const completedDaySet = new Set(
+                    planLogs
+                      .filter((h) => h.status === 'Completed' && typeof h.dayNumber === 'number')
+                      .map((h) => h.dayNumber as number)
+                  );
+                  const nextPendingDay = selectedPlan.days.find(
+                    (d) => !d.isRestDay && !completedDaySet.has(d.dayNumber)
+                  );
 
-                      <div className="space-y-2">
-                        <div className="p-3 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between">
-                          <div>
-                            <span className="text-white font-bold text-xs">
-                              Day 1: Upper Body Power Completed
-                            </span>
-                            <p className="text-zinc-400 text-[10px]">
-                              Logged by Alex Morgan • Flat Bench: 4/4 Sets (Top Set 175 lbs × 6 reps)
-                            </p>
-                          </div>
-                          <span className="text-emerald-400 font-bold text-[10px] flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>100% Completed</span>
+                  return (
+                    <div className="space-y-4 text-xs">
+                      <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-white font-bold text-xs uppercase flex items-center gap-1.5">
+                            <Activity className="w-4 h-4 text-emerald-400" />
+                            <span>Athlete Performance &amp; Completion Logs</span>
+                          </h4>
+                          <span className="text-[10px] text-emerald-400 font-semibold">
+                            Live Client Sync
                           </span>
                         </div>
 
-                        <div className="p-3 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between">
-                          <div>
-                            <span className="text-white font-bold text-xs">
-                              Day 2: Lower Body Posterior Chain
-                            </span>
-                            <p className="text-zinc-400 text-[10px]">
-                              Scheduled next in rotation • Romanian Deadlifts prescribed at 225 lbs
-                            </p>
+                        {!selectedPlan.clientUserId ? (
+                          <p className="text-zinc-500 text-xs py-6 text-center">
+                            Assign this blueprint to an athlete to track live session completions and volume tonnage here.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {planLogs.length === 0 ? (
+                              <p className="text-zinc-500 text-xs py-4 text-center">
+                                {selectedPlan.clientName} has not logged a completed session on this plan yet.
+                              </p>
+                            ) : (
+                              planLogs.map((log) => (
+                                <div
+                                  key={log.id}
+                                  className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between gap-3"
+                                >
+                                  <div>
+                                    <div className="flex items-center gap-2">
+                                      {log.dayNumber && (
+                                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">
+                                          Day {log.dayNumber}
+                                        </span>
+                                      )}
+                                      <span className="text-white font-bold text-xs">
+                                        {log.name}
+                                      </span>
+                                    </div>
+                                    <p className="text-zinc-400 text-[10px] mt-0.5">
+                                      {log.date} • {log.duration} • {log.tonnage}
+                                      {log.memberNotes ? ` • "${log.memberNotes}"` : ''}
+                                    </p>
+                                  </div>
+                                  <span className="text-emerald-400 font-bold text-[10px] flex items-center gap-1 shrink-0">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Completed</span>
+                                  </span>
+                                </div>
+                              ))
+                            )}
+
+                            {nextPendingDay && (
+                              <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
+                                <div>
+                                  <span className="text-white font-bold text-xs">
+                                    Day {nextPendingDay.dayNumber}: {nextPendingDay.sessionTitle}
+                                  </span>
+                                  <p className="text-zinc-400 text-[10px]">
+                                    Next in rotation • {nextPendingDay.exercises?.length || 0} prescribed exercises ({nextPendingDay.estimatedDuration})
+                                  </p>
+                                </div>
+                                <span className="px-2 py-0.5 rounded bg-[#f97316]/15 border border-[#f97316]/30 text-[#f97316] font-bold text-[10px] shrink-0">
+                                  Up Next
+                                </span>
+                              </div>
+                            )}
                           </div>
-                          <span className="text-blue-400 font-bold text-[10px]">
-                            Next Session
-                          </span>
-                        </div>
+                        )}
                       </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           ) : (

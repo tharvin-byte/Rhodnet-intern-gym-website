@@ -26,8 +26,8 @@ import type { User as AuthUser } from '../../../types/auth';
 import type { OwnerTab, GymBranch } from '../../../types/owner';
 import { authService } from '../../../services/authService';
 import { ownerDataService } from '../../../services/ownerDataService';
-import { portalDataService } from '../../../services/portalDataService';
 import type { NotificationItem } from '../../../types/portal';
+import { formatNotificationTime } from '../../../utils/notificationTime';
 
 interface OwnerShellProps {
   currentUser: AuthUser;
@@ -51,6 +51,7 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
   const [branches, setBranches] = useState<GymBranch[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
@@ -63,8 +64,30 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
 
   useEffect(() => {
     setBranches(ownerDataService.getBranches());
-    setNotifications(portalDataService.getNotifications());
-  }, []);
+    setNotifications(ownerDataService.getNotifications());
+    const unsub = ownerDataService.subscribe(() => {
+      setBranches(ownerDataService.getBranches());
+      setNotifications(ownerDataService.getNotifications());
+    });
+    const syncAll = () => {
+      void ownerDataService.hydrateOwnerPortal();
+      void authService.refreshCurrentUser();
+    };
+    syncAll();
+    window.addEventListener('focus', syncAll);
+    return () => {
+      unsub();
+      window.removeEventListener('focus', syncAll);
+    };
+  }, [currentUser.id]);
+
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    setNowMs(Date.now());
+    void ownerDataService.hydrateOwnerPortal();
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [isNotifOpen]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -86,8 +109,23 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
   const unreadCount = notifications.filter(n => !n.read).length;
 
   const handleMarkAllRead = () => {
-    const updated = portalDataService.markAllNotificationsAsRead();
+    const updated = ownerDataService.markAllNotificationsAsRead();
     setNotifications([...updated]);
+  };
+
+  const handleNotificationClick = (n: NotificationItem) => {
+    const updated = ownerDataService.markNotificationAsRead(n.id);
+    setNotifications([...updated]);
+    setIsNotifOpen(false);
+    const url = n.actionUrl || '';
+    if (url.includes('members')) onNavigateTab('members');
+    else if (url.includes('leads')) onNavigateTab('leads');
+    else if (url.includes('maintenance')) onNavigateTab('maintenance');
+    else if (url.includes('finance')) onNavigateTab('finance');
+    else if (url.includes('staff')) onNavigateTab('staff');
+    else if (url.includes('schedule')) onNavigateTab('schedule');
+    else if (url.includes('reports')) onNavigateTab('reports');
+    else onNavigateTab('dashboard');
   };
 
   const handleLogout = () => {
@@ -128,9 +166,17 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
   };
 
   const currentBranch = branches.find(b => b.id === selectedBranchId);
+  const branchCount = branches.length || 3;
   const currentBranchLabel = selectedBranchId === 'all'
-    ? 'All Branches (3)'
+    ? `All Branches (${branchCount})`
     : currentBranch ? currentBranch.name : 'All Branches';
+  const ownerInitials = currentUser.name
+    .split(' ')
+    .filter(Boolean)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase() || 'ER';
 
   return (
     <div className="min-h-screen bg-[#09090b] text-[#f4f4f5] flex flex-col font-sans selection:bg-[#f97316] selection:text-black">
@@ -208,7 +254,7 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
             <div className="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-500 to-[#f97316] text-black font-black flex items-center justify-center text-xs shrink-0 shadow">
-                  ER
+                  {ownerInitials}
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-white truncate">{currentUser.name}</div>
@@ -283,7 +329,7 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                     >
                       <div className="flex items-center gap-2">
                         <Building2 className="w-3.5 h-3.5 text-amber-400" />
-                        <span>All Branches (3 Facilities)</span>
+                        <span>All Branches ({branchCount} Facilities)</span>
                       </div>
                       {selectedBranchId === 'all' && <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />}
                     </button>
@@ -321,8 +367,8 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                 >
                   <Bell className="w-4 h-4 text-zinc-300" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-500 text-black font-black text-[9px] rounded-full flex items-center justify-center animate-pulse">
-                      {unreadCount}
+                    <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-amber-500 text-black font-black text-[9px] rounded-full flex items-center justify-center shadow-md">
+                      {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                   )}
                 </button>
@@ -350,20 +396,33 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                           No pending facility alerts.
                         </div>
                       ) : (
-                        notifications.slice(0, 5).map((n) => (
-                          <div
-                            key={n.id}
-                            className={`p-3.5 text-xs transition-colors ${
-                              n.read ? 'bg-transparent text-zinc-400' : 'bg-amber-500/5 text-zinc-200'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="font-bold text-white">{n.title}</span>
-                              <span className="text-[10px] text-zinc-500">{n.timestamp}</span>
-                            </div>
-                            <p className="text-[11px] text-zinc-400 line-clamp-2">{n.message}</p>
-                          </div>
-                        ))
+                        notifications.map((n) => {
+                          const timeFmt = formatNotificationTime(n, nowMs);
+                          return (
+                            <button
+                              key={n.id}
+                              type="button"
+                              onClick={() => handleNotificationClick(n)}
+                              className={`w-full text-left p-3.5 text-xs transition-colors cursor-pointer block hover:bg-white/[0.04] ${
+                                n.read ? 'bg-transparent text-zinc-400' : 'bg-amber-500/5 text-zinc-200'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between mb-1 gap-2">
+                                <span className="font-bold text-white leading-tight">{n.title}</span>
+                                <span
+                                  title={timeFmt.full}
+                                  className="text-[10px] text-zinc-400 shrink-0 font-mono"
+                                >
+                                  {timeFmt.display}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-zinc-400 line-clamp-2 mb-1">{n.message}</p>
+                              {!n.read && (
+                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-400" />
+                              )}
+                            </button>
+                          );
+                        })
                       )}
                     </div>
                   </div>
@@ -377,7 +436,7 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                   className="flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
                 >
                   <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-[#f97316] text-black font-black flex items-center justify-center text-xs shadow-sm">
-                    ER
+                    {ownerInitials}
                   </div>
                   <span className="hidden md:inline text-xs font-bold text-white">{currentUser.name}</span>
                   <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
@@ -642,7 +701,7 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                         <input
                           type="text"
                           readOnly
-                          value="owner@fitclub.com"
+                          value={currentUser.email}
                           className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-white"
                         />
                       </div>

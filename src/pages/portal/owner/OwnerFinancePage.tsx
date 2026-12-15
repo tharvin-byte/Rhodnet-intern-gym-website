@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Download,
   Search,
@@ -58,12 +58,34 @@ export const OwnerFinancePage: React.FC<OwnerFinancePageProps> = ({
   const [expAmount, setExpAmount] = useState(1200);
   const [expDesc, setExpDesc] = useState('');
   const [expBranch, setExpBranch] = useState(selectedBranchId === 'all' ? 'br-downtown' : selectedBranchId);
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const unsub = ownerDataService.subscribe(() => setSyncTick((t) => t + 1));
+    return () => unsub();
+  }, []);
 
   const branches = ownerDataService.getBranches();
   const finance = ownerDataService.getFinanceSummary(period, selectedBranchId);
   const expenses = ownerDataService.getExpenses(selectedBranchId);
 
-  const filteredTransactions = INITIAL_TRANSACTIONS.filter((tx) => {
+  const sharedTx = ownerDataService.getSharedTransactions<any>([], selectedBranchId);
+  const allTransactions: TransactionRecord[] = sharedTx.length > 0
+    ? sharedTx.map((t: any) => ({
+        id: t.id,
+        invoiceNumber: t.invoiceNumber,
+        date: t.date,
+        memberName: t.memberName || 'Member',
+        memberNumber: t.memberNumber || 'FC-84920',
+        branchName: t.branchName || 'Downtown Metro Flagship',
+        description: t.description,
+        method: t.paymentMethod || 'Card on File',
+        amount: Number(t.amount || 0),
+        status: (t.status || 'Paid') as TransactionRecord['status'],
+      }))
+    : INITIAL_TRANSACTIONS;
+
+  const filteredTransactions = allTransactions.filter((tx) => {
     const matchesQuery =
       tx.memberName.toLowerCase().includes(searchTx.toLowerCase()) ||
       tx.invoiceNumber.toLowerCase().includes(searchTx.toLowerCase()) ||
@@ -101,7 +123,7 @@ export const OwnerFinancePage: React.FC<OwnerFinancePageProps> = ({
   const handleExportReport = () => {
     const rows = [
       ['Invoice ID', 'Date', 'Member', 'Branch', 'Description', 'Amount', 'Status'],
-      ...INITIAL_TRANSACTIONS.map((t) => [t.invoiceNumber, t.date, t.memberName, t.branchName, t.description, `$${t.amount}`, t.status]),
+      ...allTransactions.map((t) => [t.invoiceNumber, t.date, t.memberName, t.branchName, t.description, `$${t.amount}`, t.status]),
     ];
     const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((e) => e.join(',')).join('\n');
     const encodedUri = encodeURI(csvContent);
@@ -218,7 +240,7 @@ export const OwnerFinancePage: React.FC<OwnerFinancePageProps> = ({
               : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          Transaction History ({INITIAL_TRANSACTIONS.length})
+          Transaction History ({allTransactions.length})
         </button>
         <button
           onClick={() => setActiveTab('expenses')}

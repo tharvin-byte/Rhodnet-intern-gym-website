@@ -285,6 +285,8 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
 
   useEffect(() => {
     refreshData();
+    const unsub = portalDataService.subscribe(refreshData);
+    return () => unsub();
   }, []);
 
   const handlePauseSubmit = (e: React.FormEvent) => {

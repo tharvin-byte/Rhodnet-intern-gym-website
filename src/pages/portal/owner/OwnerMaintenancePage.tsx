@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Wrench,
   QrCode,
@@ -39,13 +39,19 @@ export const OwnerMaintenancePage: React.FC<OwnerMaintenancePageProps> = ({
   const [eqLocation, setEqLocation] = useState('');
   const [eqBranch, setEqBranch] = useState(selectedBranchId === 'all' ? 'br-downtown' : selectedBranchId);
   const [eqQr, setEqQr] = useState('QR-DT-PLAT-05');
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const unsub = ownerDataService.subscribe(() => setSyncTick((t) => t + 1));
+    return () => unsub();
+  }, []);
 
   const branches = ownerDataService.getBranches();
   const tickets = ownerDataService.getIssueTickets(selectedBranchId);
   const equipment = ownerDataService.getEquipment(selectedBranchId);
 
   const openTickets = tickets.filter((t) => t.status !== 'Resolved' && t.status !== 'Closed');
-  const urgentTickets = tickets.filter((t) => t.priority === 'High' && t.status !== 'Resolved');
+  const urgentTickets = openTickets.filter((t) => t.priority === 'High' || t.priority === 'Urgent');
 
   const filteredTickets = tickets.filter((t) => {
     const matchesQuery =
@@ -209,8 +215,10 @@ export const OwnerMaintenancePage: React.FC<OwnerMaintenancePageProps> = ({
               >
                 <option value="All">All Statuses</option>
                 <option value="Submitted">Submitted</option>
+                <option value="Under Review">Under Review</option>
                 <option value="In Progress">In Progress</option>
                 <option value="Resolved">Resolved</option>
+                <option value="Closed">Closed</option>
               </select>
 
               <select
@@ -509,6 +517,7 @@ export const OwnerMaintenancePage: React.FC<OwnerMaintenancePageProps> = ({
                     className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-white outline-none focus:border-amber-400 cursor-pointer"
                   >
                     <option value="Submitted">Submitted</option>
+                    <option value="Under Review">Under Review</option>
                     <option value="In Progress">In Progress</option>
                     <option value="Resolved">Resolved</option>
                     <option value="Closed">Closed</option>

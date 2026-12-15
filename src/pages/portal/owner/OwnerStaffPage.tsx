@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   UserCheck,
   UserPlus,
@@ -41,6 +41,12 @@ export const OwnerStaffPage: React.FC<OwnerStaffPageProps> = ({
   const [newBranch, setNewBranch] = useState(selectedBranchId === 'all' ? 'br-downtown' : selectedBranchId);
   const [newSpecialization, setNewSpecialization] = useState('');
   const [newWeeklyHours, setNewWeeklyHours] = useState(38);
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const unsub = ownerDataService.subscribe(() => setSyncTick((t) => t + 1));
+    return () => unsub();
+  }, []);
 
   const branches = ownerDataService.getBranches();
   const staff = ownerDataService.getStaff(selectedBranchId);

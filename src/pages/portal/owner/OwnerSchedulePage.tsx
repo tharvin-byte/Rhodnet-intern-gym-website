@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Clock,
   Building2,
@@ -29,6 +29,13 @@ interface ClassItem {
   capacity: number;
   bookedCount: number;
   status: 'Scheduled' | 'Completed' | 'Cancelled';
+  enrolledMembers?: Array<{
+    bookingId: string;
+    clientId: string;
+    clientName: string;
+    memberNumber: string;
+    status: string;
+  }>;
 }
 
 const INITIAL_CLASSES: ClassItem[] = [
@@ -106,7 +113,41 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
   selectedBranchId,
 }) => {
   const [activeTab, setActiveTab] = useState<'calendar' | 'classes' | 'pt' | 'attendance'>('calendar');
-  const [classesList, setClassesList] = useState<ClassItem[]>(INITIAL_CLASSES);
+  const [, setSyncTick] = useState(0);
+
+  useEffect(() => {
+    const unsub = ownerDataService.subscribe(() => setSyncTick((t) => t + 1));
+    return () => unsub();
+  }, []);
+
+  const shared = ownerDataService.getSharedClasses<any>([], selectedBranchId);
+  const classesList: ClassItem[] = shared.length > 0
+    ? shared.map((c: any) => ({
+        id: c.id,
+        name: c.title || c.name,
+        category: (
+          c.type?.includes('Mobility') || c.type?.includes('Recovery')
+            ? 'Mobility'
+            : c.type?.includes('Cardio') || c.type?.includes('Conditioning') || c.type?.includes('HIIT')
+            ? 'HIIT'
+            : c.type?.includes('Olympic')
+            ? 'Olympic Lifting'
+            : 'Strength'
+        ) as ClassItem['category'],
+        branchId: c.branchId || 'br-downtown',
+        branchName: c.branchName || 'Downtown Metro Flagship',
+        room: c.location || 'Main Floor',
+        instructorName: c.trainerName || 'Coach Marcus Vance',
+        date: c.date || 'Today',
+        time: `${c.startTime || '08:00 AM'} - ${c.endTime || '09:00 AM'}`,
+        durationMinutes: 60,
+        capacity: c.spotsTotal ?? 16,
+        bookedCount: Math.max(0, (c.spotsTotal ?? 16) - (c.spotsRemaining ?? 0)),
+        status: 'Scheduled',
+        enrolledMembers: Array.isArray(c.enrolledMembers) ? c.enrolledMembers : [],
+      }))
+    : INITIAL_CLASSES;
+
   const [selectedClass, setSelectedClass] = useState<ClassItem | null>(null);
   const [isCreateClassOpen, setIsCreateClassOpen] = useState(false);
 
@@ -136,25 +177,23 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
     }
 
     const branch = branches.find((b) => b.id === (selectedBranchId === 'all' ? 'br-downtown' : selectedBranchId)) || branches[0];
+    const branchId = branch?.id || 'br-downtown';
+    const branchName = branch?.name || 'Downtown Metro Flagship';
 
-    const newCls: ClassItem = {
-      id: 'cls-' + Date.now().toString().slice(-4),
-      name: newClassName.trim(),
-      category: newClassCategory,
-      branchId: branch.id,
-      branchName: branch.name,
-      room: newClassRoom.trim() || 'Main Studio Floor',
-      instructorName: newClassInstructor,
+    ownerDataService.createSharedClass({
+      title: newClassName.trim(),
+      type: newClassCategory,
+      trainerName: newClassInstructor,
+      branchId,
+      branchName,
       date: 'Today',
-      time: newClassTime,
-      durationMinutes: 60,
-      capacity: Number(newClassCapacity),
-      bookedCount: 0,
-      status: 'Scheduled',
-    };
-
-    setClassesList([newCls, ...classesList]);
-    toast.success(`Class "${newCls.name}" scheduled at ${branch.name}.`);
+      startTime: newClassTime.split('-')[0]?.trim() || '06:00 PM',
+      endTime: newClassTime.split('-')[1]?.trim() || '07:00 PM',
+      location: newClassRoom.trim() || 'Main Studio Floor',
+      spotsTotal: Number(newClassCapacity),
+      spotsRemaining: Number(newClassCapacity),
+    });
+    toast.success(`Class "${newClassName.trim()}" scheduled at ${branchName}.`);
     setIsCreateClassOpen(false);
     setNewClassName('');
     setNewClassRoom('');
@@ -456,7 +495,19 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5 text-xs text-zinc-300">
-                {INITIAL_ATTENDANCE.map((att) => (
+                {(() => {
+                  const sharedAtt = ownerDataService.getSharedAttendance<any>([], selectedBranchId);
+                  const mappedAtt = sharedAtt.map((a: any) => ({
+                    id: a.id,
+                    time: `${a.date} ${a.time}`,
+                    memberName: a.memberName || 'Member',
+                    memberNumber: a.memberNumber || 'FC-84920',
+                    branch: a.branchName || 'Downtown Metro Flagship',
+                    method: a.location || 'QR Mobile Pass',
+                    type: a.type || 'Facility Check-in',
+                  }));
+                  const mergedAtt = mappedAtt.length > 0 ? mappedAtt : INITIAL_ATTENDANCE;
+                  return mergedAtt.map((att) => (
                   <tr key={att.id} className="hover:bg-white/[0.02]">
                     <td className="py-3.5 px-4 font-mono text-zinc-400">{att.time}</td>
                     <td className="py-3.5 px-4 font-semibold text-white">
@@ -471,7 +522,8 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
                     </td>
                     <td className="py-3.5 px-4 text-amber-400 font-medium">{att.type}</td>
                   </tr>
-                ))}
+                ));
+                })()}
               </tbody>
             </table>
           </div>
@@ -644,8 +696,37 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
                   <span className="text-white font-semibold">{selectedClass.time}</span>
                 </div>
                 <div className="flex justify-between py-2 border-b border-white/5">
-                  <span className="text-zinc-400">Capacity & Roster</span>
+                  <span className="text-zinc-400">Capacity &amp; Roster</span>
                   <span className="text-amber-400 font-bold">{selectedClass.bookedCount} / {selectedClass.capacity} Registered</span>
+                </div>
+
+                {/* Live Member Reservations Synced from Client Portal */}
+                <div className="pt-2 space-y-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                    Live Portal Reservations ({selectedClass.enrolledMembers?.length || 0})
+                  </span>
+                  {selectedClass.enrolledMembers && selectedClass.enrolledMembers.length > 0 ? (
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                      {selectedClass.enrolledMembers.map((m) => (
+                        <div
+                          key={m.bookingId}
+                          className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 border border-white/10"
+                        >
+                          <div>
+                            <span className="text-white font-semibold block">{m.clientName}</span>
+                            <span className="text-[10px] text-zinc-400 font-mono">{m.memberNumber}</span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold">
+                            {m.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-zinc-500 italic">
+                      No new portal reservations logged yet for this session.
+                    </p>
+                  )}
                 </div>
               </div>
 

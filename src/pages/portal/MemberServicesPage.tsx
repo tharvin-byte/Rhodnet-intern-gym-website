@@ -26,8 +26,9 @@ import {
   Check,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
 import type { User } from '../../types/auth';
-import type { ServiceRequest, IssueTicket } from '../../types/portal';
+import type { ServiceRequest, IssueTicket, CoachOption, ClientAssessmentSummary } from '../../types/portal';
 import { portalDataService } from '../../services/portalDataService';
 
 interface MemberServicesPageProps {
@@ -36,18 +37,28 @@ interface MemberServicesPageProps {
 
 type ServiceMode = 'coach' | 'checkup' | 'issue' | 'support';
 
-const DRAFT_STORAGE_KEY = 'fitclub_assessment_draft';
-
 export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentUser }) => {
+  const draftStorageKey = `fitclub_assessment_draft_${currentUser.id}`;
   const [selectedService, setSelectedService] = useState<ServiceMode>('coach');
 
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [tickets, setTickets] = useState<IssueTicket[]>([]);
+  const [coaches, setCoaches] = useState<CoachOption[]>(() => portalDataService.getCoaches());
+  const [assessments, setAssessments] = useState<ClientAssessmentSummary[]>(() => portalDataService.getClientAssessments());
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  // Form State: Change Coach
-  const [targetCoach, setTargetCoach] = useState('Coach Ryan Blake (Functional Strength)');
+  // Form State: Change Coach (stores canonical trainer ID)
+  const [targetCoachId, setTargetCoachId] = useState<string>(() => {
+    const list = portalDataService.getCoaches();
+    const alternate = list.find((c) => c.id !== currentUser.assignedTrainerId);
+    return alternate?.id || list[0]?.id || 'tr-ryan';
+  });
   const [coachChangeReason, setCoachChangeReason] = useState('');
+  const [isSubmittingCoach, setIsSubmittingCoach] = useState(false);
+  const [coachSuccessMsg, setCoachSuccessMsg] = useState<string | null>(null);
+  const [isSubmittingCheckup, setIsSubmittingCheckup] = useState(false);
+  const [isSubmittingIssue, setIsSubmittingIssue] = useState(false);
+  const [isSubmittingSupport, setIsSubmittingSupport] = useState(false);
 
   // =========================================================================
   // Comprehensive Health & Movement Assessment Form State
@@ -107,13 +118,23 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
   const refreshData = () => {
     setRequests(portalDataService.getServiceRequests());
     setTickets(portalDataService.getIssueTickets());
+    const coachList = portalDataService.getCoaches();
+    setCoaches(coachList);
+    setAssessments(portalDataService.getClientAssessments());
+    if (coachList.length > 0 && !coachList.some((c) => c.id === targetCoachId)) {
+      const alt = coachList.find((c) => c.id !== currentUser.assignedTrainerId) || coachList[0];
+      setTargetCoachId(alt.id);
+    }
   };
 
   useEffect(() => {
     refreshData();
-    // Check if draft exists
+    const unsub = portalDataService.subscribe(() => {
+      refreshData();
+    });
+    // Check if draft exists for this user
     try {
-      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      const raw = localStorage.getItem(draftStorageKey);
       if (raw) {
         const d = JSON.parse(raw);
         if (d.assessmentType) setAssessmentType(d.assessmentType);
@@ -142,7 +163,8 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
     } catch {
       // Ignore parse failure
     }
-  }, []);
+    return () => unsub();
+  }, [currentUser.id]);
 
   // Handle Save Draft
   const handleSaveDraft = () => {
@@ -170,13 +192,13 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
       additionalNotes,
       savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
-    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    localStorage.setItem(draftStorageKey, JSON.stringify(draft));
     setFeedback(`Assessment draft saved successfully at ${draft.savedAt}.`);
     setTimeout(() => setFeedback(null), 4000);
   };
 
   const handleClearDraft = () => {
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    localStorage.removeItem(draftStorageKey);
     setHasLoadedDraft(false);
     setFeedback('Draft cleared. Form restored to standard defaults.');
     setTimeout(() => setFeedback(null), 3000);
@@ -199,20 +221,34 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
   };
 
   // Handle Health Checkup submission
-  const handleSubmitCheckup = (e?: React.FormEvent) => {
+  const handleSubmitCheckup = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!validateForm()) return;
+    if (!validateForm() || isSubmittingCheckup) return;
+    setIsSubmittingCheckup(true);
+
+    const injurySummary = hasInjuries
+      ? `Yes (${injuryBodyArea}: ${injuryDetails})`
+      : experiencesPain
+      ? `Pain reported (${painDetails})`
+      : 'None reported';
 
     const details: Record<string, string> = {
+      'Client ID': currentUser.id,
+      'Client Name': currentUser.name,
+      'Member Number': currentUser.memberNumber,
       'Assessment Type': assessmentType,
+      'Preferred Date': preferredDate,
       'Scheduled Date': preferredDate,
+      'Preferred Time Slot': preferredTimeSlot,
       'Time Window': preferredTimeSlot,
+      'Fitness Goal': fitnessGoal,
       'Primary Fitness Goal': fitnessGoal,
       'Activity Level': activityLevel,
       'Workout Experience': workoutExperience,
       'Weekly Frequency': workoutFrequency,
-      'Height': `${heightValue} ${heightUnit}`,
-      'Weight': `${weightValue} ${weightUnit}`,
+      Height: `${heightValue} ${heightUnit}`,
+      Weight: `${weightValue} ${weightUnit}`,
+      'Injury / Pain Status': injurySummary,
       'Injuries / Limitations': hasInjuries ? `Yes (${injuryBodyArea}: ${injuryDetails})` : 'No reported injuries',
       'Pain During Activity': experiencesPain ? `Yes (${painDetails})` : 'None reported',
       'Medical Conditions': hasMedicalCondition ? `Yes (${medicalConditionDetails})` : 'None reported',
@@ -220,77 +256,126 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
       'Additional Notes': additionalNotes || 'None provided',
     };
 
-    portalDataService.submitServiceRequest(
-      'Health Checkup',
-      `${assessmentType} — ${preferredDate} (${preferredTimeSlot.split(' ')[0]})`,
-      details
-    );
+    try {
+      const created = await portalDataService.submitServiceRequestAsync(
+        'Health Checkup',
+        `${assessmentType} — ${preferredDate} (${preferredTimeSlot.split(' ')[0]})`,
+        details
+      );
 
-    // Remove draft after successful submission
-    localStorage.removeItem(DRAFT_STORAGE_KEY);
-    setHasLoadedDraft(false);
+      localStorage.removeItem(draftStorageKey);
+      setHasLoadedDraft(false);
+      refreshData();
+      setIsReviewModalOpen(false);
+      toast.success(`Assessment request #${created.id} sent to your coach!`);
+      setFeedback(`Assessment intake booked (#${created.id})! Your request for "${assessmentType}" on ${preferredDate} has been sent to ${currentUser.assignedTrainerName || 'your coach'}.`);
+      setTimeout(() => setFeedback(null), 5000);
 
-    refreshData();
-    setIsReviewModalOpen(false);
-    setFeedback(`Assessment intake booked! Your request for "${assessmentType}" on ${preferredDate} has been confirmed.`);
-    setTimeout(() => setFeedback(null), 5000);
-
-    // Scroll to requests tracking list
-    setTimeout(() => {
-      const el = document.getElementById('my-requests-tracker');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }, 200);
+      setTimeout(() => {
+        const el = document.getElementById('my-requests-tracker');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 200);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit assessment intake.');
+    } finally {
+      setIsSubmittingCheckup(false);
+    }
   };
 
   // Handle Change Coach submission
-  const handleSubmitCoachChange = (e: React.FormEvent) => {
+  const handleSubmitCoachChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    portalDataService.submitServiceRequest('Change Coach', `Request Reassignment to ${targetCoach}`, {
-      currentCoach: currentUser.assignedTrainerName || 'Coach Marcus Vance',
-      requestedCoach: targetCoach,
-      reason: coachChangeReason || 'Schedule compatibility',
-    });
-    refreshData();
-    setCoachChangeReason('');
-    setFeedback('Coach reassignment request submitted for administrative review.');
-    setTimeout(() => setFeedback(null), 4000);
+    if (isSubmittingCoach) return;
+    const chosen = coaches.find((c) => c.id === targetCoachId) || coaches[0];
+    if (!chosen) {
+      toast.error('Please select a preferred coach.');
+      return;
+    }
+    setIsSubmittingCoach(true);
+    setCoachSuccessMsg(null);
+    try {
+      const created = await portalDataService.submitServiceRequestAsync(
+        'Change Coach',
+        `Request Reassignment to ${chosen.name}`,
+        {
+          memberName: currentUser.name,
+          memberNumber: currentUser.memberNumber,
+          currentCoach: currentUser.assignedTrainerName || 'Coach Marcus Vance',
+          requestedCoachId: chosen.id,
+          requestedCoach: chosen.name,
+          requestedCoachSpecialization: chosen.specialization,
+          reason: coachChangeReason.trim() || 'Schedule compatibility',
+        }
+      );
+      refreshData();
+      setCoachChangeReason('');
+      const msg = `Request #${created.id} submitted to assign ${chosen.name}. Track its status below under Submitted Concierge Requests.`;
+      setCoachSuccessMsg(msg);
+      toast.success(`Coach reassignment request (#${created.id}) submitted!`);
+      setFeedback('Coach reassignment request submitted for Gym Owner review.');
+      setTimeout(() => setFeedback(null), 5000);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit coach change request.');
+    } finally {
+      setIsSubmittingCoach(false);
+    }
   };
 
   // Handle Issue Report submission
-  const handleSubmitIssue = (e: React.FormEvent) => {
+  const handleSubmitIssue = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingIssue) return;
     if (!issueDesc.trim()) {
       setFeedback('Please describe the issue observed.');
       return;
     }
-    const created = portalDataService.submitIssueTicket({
-      category: issueCategory,
-      equipmentOrLocation: issueLocation,
-      qrCode: issueQr || undefined,
-      priority: issuePriority,
-      description: issueDesc,
-    });
-    refreshData();
-    setIssueDesc('');
-    setFeedback(`Maintenance ticket #${created.id} generated. Staff dispatched for inspection.`);
-    setTimeout(() => setFeedback(null), 4000);
+    setIsSubmittingIssue(true);
+    try {
+      const created = await portalDataService.submitIssueTicketAsync({
+        category: issueCategory,
+        equipmentOrLocation: issueLocation,
+        qrCode: issueQr || undefined,
+        priority: issuePriority,
+        description: issueDesc,
+      });
+      refreshData();
+      setIssueDesc('');
+      toast.success(`Maintenance ticket #${created.id} submitted!`);
+      setFeedback(`Maintenance ticket #${created.id} generated. Facility operations notified.`);
+      setTimeout(() => setFeedback(null), 4000);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit maintenance ticket.');
+    } finally {
+      setIsSubmittingIssue(false);
+    }
   };
 
   // Handle Support submission
-  const handleSubmitSupport = (e: React.FormEvent) => {
+  const handleSubmitSupport = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingSupport) return;
     if (!supportMsg.trim()) {
       setFeedback('Please enter your support enquiry message.');
       return;
     }
-    portalDataService.submitServiceRequest('Member Support', supportCategory, {
-      enquiryCategory: supportCategory,
-      message: supportMsg,
-    });
-    refreshData();
-    setSupportMsg('');
-    setFeedback('Enquiry sent to the FitClub Member Relations team.');
-    setTimeout(() => setFeedback(null), 4000);
+    setIsSubmittingSupport(true);
+    try {
+      const created = await portalDataService.submitServiceRequestAsync('Member Support', supportCategory, {
+        memberName: currentUser.name,
+        memberNumber: currentUser.memberNumber,
+        enquiryCategory: supportCategory,
+        message: supportMsg,
+      });
+      refreshData();
+      setSupportMsg('');
+      toast.success(`Support enquiry #${created.id} submitted!`);
+      setFeedback(`Enquiry #${created.id} sent to the FitClub Member Relations team.`);
+      setTimeout(() => setFeedback(null), 4000);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to submit support enquiry.');
+    } finally {
+      setIsSubmittingSupport(false);
+    }
   };
 
   return (
@@ -385,14 +470,15 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
                 Preferred Specialist
               </label>
               <select
-                value={targetCoach}
-                onChange={(e) => setTargetCoach(e.target.value)}
+                value={targetCoachId}
+                onChange={(e) => setTargetCoachId(e.target.value)}
                 className="w-full p-3 bg-zinc-950 border border-white/10 rounded-xl text-xs text-white outline-none focus:border-[#f97316]"
               >
-                <option value="Coach Ryan Blake (Functional Strength)">Coach Ryan Blake (Functional Strength &amp; Conditioning)</option>
-                <option value="Coach Elena Rostova (Mobility & Posture)">Coach Elena Rostova (Mobility, Flexibility &amp; Posture)</option>
-                <option value="Coach Marcus Vance (Powerlifting & Hypertrophy)">Coach Marcus Vance (Powerlifting &amp; Hypertrophy)</option>
-                <option value="Coach David Chen (Olympic Lifting Specialist)">Coach David Chen (Olympic Lifting Specialist)</option>
+                {coaches.map((coach) => (
+                  <option key={coach.id} value={coach.id}>
+                    {coach.name} ({coach.specialization}) — {coach.branchName}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -409,11 +495,19 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
               />
             </div>
 
+            {coachSuccessMsg && (
+              <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{coachSuccessMsg}</span>
+              </div>
+            )}
+
             <button
               type="submit"
-              className="py-3 px-6 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-black font-black text-xs uppercase tracking-wider transition-colors cursor-pointer shadow-lg shadow-[#f97316]/25"
+              disabled={isSubmittingCoach}
+              className="py-3 px-6 rounded-xl bg-[#f97316] hover:bg-[#ea580c] disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider transition-colors cursor-pointer shadow-lg shadow-[#f97316]/25"
             >
-              Submit Reassignment Request
+              {isSubmittingCoach ? 'Submitting Request...' : 'Submit Reassignment Request'}
             </button>
           </form>
         )}
@@ -1402,6 +1496,13 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
                     </div>
                   )}
 
+                  {r.staffNotesVisibleToMember && (
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-200 leading-relaxed">
+                      <span className="font-bold text-emerald-400">Staff Response: </span>
+                      {r.staffNotesVisibleToMember}
+                    </div>
+                  )}
+
                   <span className="text-[10px] text-zinc-500 block">Submitted on {r.createdAt}</span>
                 </div>
               ))
@@ -1441,6 +1542,12 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
                   </div>
                   <h4 className="text-xs font-bold text-white mb-0.5">{t.equipmentOrLocation}</h4>
                   <p className="text-xs text-zinc-400 mb-1">{t.description}</p>
+                  {t.staffNotesVisibleToMember && (
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-200 leading-relaxed my-2">
+                      <span className="font-bold text-emerald-400">Maintenance Update: </span>
+                      {t.staffNotesVisibleToMember}
+                    </div>
+                  )}
                   <div className="flex items-center gap-3 text-[10px] text-zinc-500 font-mono">
                     <span>Priority: {t.priority}</span>
                     <span>•</span>
@@ -1452,6 +1559,52 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
           </div>
         </div>
       </div>
+
+      {/* Member-Visible Assessment Results Synced from Coach */}
+      {assessments.length > 0 && (
+        <div className="bg-[#121217] rounded-3xl p-6 sm:p-7 border border-white/10 shadow-xl">
+          <div className="flex items-center justify-between mb-1">
+            <h3 className="text-lg font-black uppercase tracking-tight text-white">
+              Recorded Coach Assessment Summaries
+            </h3>
+            <span className="text-[10px] font-mono text-zinc-500">
+              {assessments.length} Reports
+            </span>
+          </div>
+          <p className="text-xs text-zinc-400 mb-5">
+            Member-visible summaries and biometric benchmarks logged by your assigned coach.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {assessments.map((a) => (
+              <div key={a.id} className="p-4 rounded-2xl bg-zinc-950/80 border border-white/10 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black uppercase text-white">{a.type}</span>
+                  <span className="text-[10px] font-mono text-[#f97316] bg-[#f97316]/10 px-2 py-0.5 rounded border border-[#f97316]/20">
+                    {a.date}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-300 leading-relaxed">{a.memberVisibleSummary}</p>
+                {a.metrics && a.metrics.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {a.metrics.slice(0, 4).map((m, idx) => (
+                      <span
+                        key={idx}
+                        className="text-[10px] font-mono bg-white/5 border border-white/10 px-2 py-0.5 rounded text-zinc-300"
+                      >
+                        {m.name}: <strong className="text-white">{m.value}</strong> {m.unit}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="text-[10px] text-zinc-500 flex items-center justify-between pt-1 border-t border-white/5">
+                  <span>Evaluated by {a.trainerName}</span>
+                  {a.nextReviewDate && <span>Next Review: {a.nextReviewDate}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -19,6 +19,7 @@ import type { User as AuthUser } from '../../types/auth';
 import type { TrainerTab, NotificationItem } from '../../types/portal';
 import { authService } from '../../services/authService';
 import { portalDataService } from '../../services/portalDataService';
+import { formatNotificationTime } from '../../utils/notificationTime';
 
 interface TrainerShellProps {
   currentUser: AuthUser;
@@ -37,6 +38,7 @@ export const TrainerShell: React.FC<TrainerShellProps> = ({
 }) => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -46,7 +48,28 @@ export const TrainerShell: React.FC<TrainerShellProps> = ({
 
   useEffect(() => {
     setNotifications(portalDataService.getNotifications());
-  }, []);
+    const unsub = portalDataService.subscribe(() => {
+      setNotifications(portalDataService.getNotifications());
+    });
+    const syncAll = () => {
+      void portalDataService.hydrateTrainerPortal();
+      void authService.refreshCurrentUser();
+    };
+    syncAll();
+    window.addEventListener('focus', syncAll);
+    return () => {
+      unsub();
+      window.removeEventListener('focus', syncAll);
+    };
+  }, [currentUser.id]);
+
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    setNowMs(Date.now());
+    void portalDataService.hydrateTrainerPortal();
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [isNotifOpen]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -67,6 +90,18 @@ export const TrainerShell: React.FC<TrainerShellProps> = ({
   const handleMarkAllRead = () => {
     const updated = portalDataService.markAllNotificationsAsRead();
     setNotifications([...updated]);
+  };
+
+  const handleNotificationClick = (n: NotificationItem) => {
+    const updated = portalDataService.markNotificationAsRead(n.id);
+    setNotifications([...updated]);
+    setIsNotifOpen(false);
+    const url = n.actionUrl || '';
+    if (url.includes('assessments')) onNavigateTab('assessments');
+    else if (url.includes('clients')) onNavigateTab('clients');
+    else if (url.includes('workouts')) onNavigateTab('workouts');
+    else if (url.includes('schedule')) onNavigateTab('schedule');
+    else if (url.includes('dashboard')) onNavigateTab('dashboard');
   };
 
   const handleLogout = () => {
@@ -319,12 +354,14 @@ export const TrainerShell: React.FC<TrainerShellProps> = ({
             <div className="relative" ref={notifRef}>
               <button
                 onClick={() => setIsNotifOpen(!isNotifOpen)}
-                className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/5 transition-colors relative cursor-pointer"
-                aria-label="View notifications"
+                className="p-2 rounded-xl bg-white/5 text-zinc-300 hover:text-white hover:bg-white/10 border border-white/10 transition-colors relative cursor-pointer"
+                aria-label={`View notifications, ${unreadCount} unread`}
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f97316] ring-2 ring-[#09090b]" />
+                  <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#f97316] text-black text-[10px] font-black flex items-center justify-center shadow-md">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
                 )}
               </button>
 
@@ -361,20 +398,30 @@ export const TrainerShell: React.FC<TrainerShellProps> = ({
                       {notifications.length === 0 ? (
                         <p className="text-zinc-500 py-4 text-center">No notifications at this time.</p>
                       ) : (
-                        notifications.map((n) => (
-                          <div
-                            key={n.id}
-                            className={`p-3 rounded-xl transition-colors ${
-                              n.read ? 'bg-white/5 text-zinc-400' : 'bg-[#f97316]/10 text-white border border-[#f97316]/20'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-2 mb-1">
-                              <span className="font-bold text-white text-[11px]">{n.title}</span>
-                              <span className="text-[10px] text-zinc-500 shrink-0">{n.timestamp}</span>
-                            </div>
-                            <p className="text-[11px] text-zinc-300 leading-relaxed">{n.message}</p>
-                          </div>
-                        ))
+                        notifications.map((n) => {
+                          const timeFmt = formatNotificationTime(n, nowMs);
+                          return (
+                            <button
+                              key={n.id}
+                              type="button"
+                              onClick={() => handleNotificationClick(n)}
+                              className={`w-full text-left p-3 rounded-xl transition-colors cursor-pointer block ${
+                                n.read ? 'bg-white/5 text-zinc-400 hover:bg-white/10' : 'bg-[#f97316]/10 text-white border border-[#f97316]/20 hover:bg-[#f97316]/15'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2 mb-1">
+                                <span className="font-bold text-white text-[11px] leading-tight">{n.title}</span>
+                                <span
+                                  title={timeFmt.full}
+                                  className="text-[10px] text-zinc-400 shrink-0 font-mono"
+                                >
+                                  {timeFmt.display}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-zinc-300 leading-relaxed">{n.message}</p>
+                            </button>
+                          );
+                        })
                       )}
                     </div>
                   </motion.div>

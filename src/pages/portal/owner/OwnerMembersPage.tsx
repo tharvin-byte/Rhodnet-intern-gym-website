@@ -43,8 +43,8 @@ export const OwnerMembersPage: React.FC<OwnerMembersPageProps> = ({
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberPhone, setNewMemberPhone] = useState('');
   const [newMemberBranch, setNewMemberBranch] = useState(selectedBranchId === 'all' ? 'br-downtown' : selectedBranchId);
-  const [newMemberPlan, setNewMemberPlan] = useState('Elite Athletic All-Access');
-  const [newMemberTrainer, setNewMemberTrainer] = useState('Coach Marcus Vance');
+  const [newMemberPlan, setNewMemberPlan] = useState('Elite Plan');
+  const [newMemberTrainerId, setNewMemberTrainerId] = useState('tr-marcus');
 
   // Form states for Edit/Create Plan
   const [planFormId, setPlanFormId] = useState('');
@@ -59,6 +59,7 @@ export const OwnerMembersPage: React.FC<OwnerMembersPageProps> = ({
   const branches = ownerDataService.getBranches();
   const members = ownerDataService.getMembers(selectedBranchId);
   const plans = ownerDataService.getMembershipPlans();
+  const trainers = ownerDataService.getStaff().filter((s) => s.role === 'Trainer');
   const renewals = ownerDataService.getRenewals(selectedBranchId);
   const expiringRenewals = renewals.filter((r) => r.dueInDays <= 30);
   const requests = ownerDataService.getRequests(selectedBranchId);
@@ -141,20 +142,23 @@ export const OwnerMembersPage: React.FC<OwnerMembersPageProps> = ({
     }
 
     const branch = branches.find((b) => b.id === newMemberBranch) || branches[0];
+    const selectedPlanObj = plans.find((p) => p.name === newMemberPlan) || plans[0];
+    const selectedTrainerObj = trainers.find((t) => t.id === newMemberTrainerId);
     const newMember = ownerDataService.addMember({
       memberNumber: 'FC-' + Math.floor(10000 + Math.random() * 90000),
       name: newMemberName.trim(),
       email: newMemberEmail.trim(),
       phone: newMemberPhone.trim() || '(555) 000-0000',
-      branchId: branch.id,
-      branchName: branch.name,
-      planName: newMemberPlan,
-      planTier: newMemberPlan.includes('Elite') ? 'Elite' : newMemberPlan.includes('Premium') ? 'Premium' : 'Basic',
+      branchId: branch?.id || 'br-downtown',
+      branchName: branch?.name || 'Downtown Metro Flagship',
+      planName: selectedPlanObj?.name || newMemberPlan,
+      planTier: selectedPlanObj?.tier || (newMemberPlan.includes('Elite') ? 'Elite' : newMemberPlan.includes('Premium') ? 'Premium' : 'Basic'),
       status: 'Active',
-      assignedTrainerName: newMemberTrainer,
+      assignedTrainerId: selectedTrainerObj?.id,
+      assignedTrainerName: selectedTrainerObj?.name,
       expiryDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       renewalDue: new Date(Date.now() + 350 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      monthlyRate: newMemberPlan.includes('Elite') ? 249 : newMemberPlan.includes('Premium') ? 149 : 79,
+      monthlyRate: selectedPlanObj?.monthlyRate || (newMemberPlan.includes('Elite') ? 189 : newMemberPlan.includes('Premium') ? 149 : 79),
       attendanceCountThisMonth: 0,
       completedWorkoutsCount: 0,
     });
@@ -166,12 +170,37 @@ export const OwnerMembersPage: React.FC<OwnerMembersPageProps> = ({
     setNewMemberPhone('');
   };
 
+  const [, setSyncTick] = useState(0);
+
+  React.useEffect(() => {
+    const unsub = ownerDataService.subscribe(() => {
+      setSyncTick((t) => t + 1);
+    });
+    return () => unsub();
+  }, []);
+
+  React.useEffect(() => {
+    if (activeTab === 'requests') {
+      void ownerDataService.hydrateOwnerPortal();
+    }
+    const handleFocus = () => {
+      if (activeTab === 'requests') {
+        void ownerDataService.hydrateOwnerPortal();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [activeTab]);
+
   const handleConfirmRequest = () => {
     if (!requestActionModal) return;
     ownerDataService.handleRequest(requestActionModal.id, requestActionModal.action, requestNotes.trim());
     toast.success(`Request ${requestActionModal.action === 'Approve' ? 'Approved' : 'Declined'}. Audit record updated.`);
     setRequestActionModal(null);
     setRequestNotes('');
+    setTimeout(() => {
+      void ownerDataService.hydrateOwnerPortal();
+    }, 300);
   };
 
   return (
@@ -550,7 +579,16 @@ export const OwnerMembersPage: React.FC<OwnerMembersPageProps> = ({
                           {status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right space-x-2">
+                        <button
+                          onClick={() => {
+                            ownerDataService.processRenewal(member.id);
+                            toast.success(`Renewed ${member.name}'s membership for 12 months.`);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold transition-colors cursor-pointer"
+                        >
+                          Renew
+                        </button>
                         <button
                           onClick={() => setSelectedMember(member)}
                           className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
@@ -601,8 +639,37 @@ export const OwnerMembersPage: React.FC<OwnerMembersPageProps> = ({
                       <span className="text-[10px] text-zinc-500 font-mono">ID: {req.id}</span>
                     </div>
 
-                    <div className="text-xs text-zinc-300">
-                      {req.details.Reason || req.details.Summary || req.details['Preferred Focus'] || 'Member submitted service request.'}
+                    <div className="text-xs text-zinc-300 space-y-1">
+                      {(req.details.memberName || req.details['Client Name']) && (
+                        <div className="text-[11px] text-zinc-400">
+                          Athlete:{' '}
+                          <span className="text-white font-semibold">
+                            {req.details.memberName || req.details['Client Name']}
+                          </span>
+                          {(req.details.memberNumber || req.details['Member Number']) && (
+                            <span className="ml-1.5 font-mono text-zinc-500">
+                              ({req.details.memberNumber || req.details['Member Number']})
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {req.details.currentCoach && req.details.requestedCoach && (
+                        <div className="text-[11px] text-zinc-400">
+                          Reassignment:{' '}
+                          <span className="text-zinc-300">{req.details.currentCoach}</span>
+                          {' → '}
+                          <span className="text-amber-400 font-semibold">{req.details.requestedCoach}</span>
+                        </div>
+                      )}
+                      <p>
+                        {req.details.reason ||
+                          req.details.Reason ||
+                          req.details.message ||
+                          req.details.Summary ||
+                          req.details['Preferred Focus'] ||
+                          req.details['Coach Instructions'] ||
+                          'Member submitted service request.'}
+                      </p>
                     </div>
 
                     <div className="text-[10px] text-zinc-500">
@@ -839,15 +906,16 @@ export const OwnerMembersPage: React.FC<OwnerMembersPageProps> = ({
                 <div>
                   <label className="block text-zinc-300 font-bold uppercase mb-1">Assigned Coach / Trainer</label>
                   <select
-                    value={newMemberTrainer}
-                    onChange={(e) => setNewMemberTrainer(e.target.value)}
+                    value={newMemberTrainerId}
+                    onChange={(e) => setNewMemberTrainerId(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-white outline-none focus:border-amber-400 cursor-pointer"
                   >
-                    <option value="Coach Marcus Vance">Coach Marcus Vance (Downtown)</option>
-                    <option value="Sarah Lin">Sarah Lin (Olympic)</option>
-                    <option value="David Chen">David Chen (Olympic)</option>
-                    <option value="Emily Torres">Emily Torres (West End)</option>
-                    <option value="Unassigned">Unassigned (Self-Directed)</option>
+                    {trainers.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.branchName})
+                      </option>
+                    ))}
+                    <option value="">Unassigned (Self-Directed)</option>
                   </select>
                 </div>
 

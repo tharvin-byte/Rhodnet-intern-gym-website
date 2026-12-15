@@ -74,7 +74,9 @@ export const TrainerSchedulePage: React.FC<TrainerSchedulePageProps> = ({
 
   useEffect(() => {
     loadSessions();
-  }, [currentUser]);
+    const unsub = portalDataService.subscribe(loadSessions);
+    return () => unsub();
+  }, [currentUser.id]);
 
   const loadSessions = () => {
     const list = portalDataService.getTrainerSessions(currentUser.id);
