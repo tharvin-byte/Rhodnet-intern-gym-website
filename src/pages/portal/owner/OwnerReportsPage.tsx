@@ -107,29 +107,29 @@ export const OwnerReportsPage: React.FC<OwnerReportsPageProps> = () => {
       </div>
 
       {/* 2. Streamlined Navigation Tabs (Consolidated into 2 High-Density Tabs) */}
-      <div className="flex border-b border-white/10 gap-2 sm:gap-6">
+      <div className="flex border-b border-white/10 gap-3 sm:gap-6 overflow-x-auto no-scrollbar max-w-full">
         <button
           onClick={() => setActiveTab('analytics')}
-          className={`py-3 text-xs sm:text-sm font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+          className={`py-3 text-xs sm:text-sm font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
             activeTab === 'analytics'
               ? 'border-amber-500 text-amber-400'
               : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <BarChart3 className="w-4 h-4" />
-          <span>Performance & Analytics</span>
+          <BarChart3 className="w-4 h-4 shrink-0" />
+          <span>Performance &amp; Analytics</span>
         </button>
 
         <button
           onClick={() => setActiveTab('comparison')}
-          className={`py-3 text-xs sm:text-sm font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+          className={`py-3 text-xs sm:text-sm font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
             activeTab === 'comparison'
               ? 'border-amber-500 text-amber-400'
               : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Layers className="w-4 h-4" />
-          <span>Branch Comparison & Benchmarks</span>
+          <Layers className="w-4 h-4 shrink-0" />
+          <span>Branch Comparison &amp; Benchmarks</span>
         </button>
       </div>
 

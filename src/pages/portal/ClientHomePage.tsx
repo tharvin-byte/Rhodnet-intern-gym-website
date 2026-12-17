@@ -434,35 +434,37 @@ export const ClientHomePage: React.FC<ClientHomePageProps> = ({
         </div>
 
         {/* Weekly Day Tracker */}
-        <div className="grid grid-cols-7 gap-2 sm:gap-4 mb-6 text-center">
-          {[
-            { day: 'Mon', completed: true, label: 'Upper Power' },
-            { day: 'Tue', completed: true, label: 'Lower Volume' },
-            { day: 'Wed', completed: false, label: 'Rest / Sauna' },
-            { day: 'Thu', completed: true, label: 'Push Hyper' },
-            { day: 'Fri', completed: true, label: 'Today (Active)' },
-            { day: 'Sat', completed: false, label: 'MetCon' },
-            { day: 'Sun', completed: false, label: 'Rest' },
-          ].map((item, i) => (
-            <div
-              key={i}
-              className={`p-3 rounded-2xl border transition-all ${
-                item.completed
-                  ? 'bg-[#f97316]/10 border-[#f97316]/40 text-white'
-                  : 'bg-zinc-950/60 border-white/5 text-zinc-500'
-              }`}
-            >
-              <span className="text-[10px] uppercase font-bold block mb-1">{item.day}</span>
-              <div className="flex justify-center my-1">
-                {item.completed ? (
-                  <CheckCircle2 className="w-5 h-5 text-[#f97316]" />
-                ) : (
-                  <span className="w-5 h-5 rounded-full border border-zinc-700 block" />
-                )}
+        <div className="overflow-x-auto no-scrollbar -mx-1 px-1 mb-6">
+          <div className="grid grid-cols-7 gap-2 sm:gap-4 min-w-[460px] text-center">
+            {[
+              { day: 'Mon', completed: true, label: 'Upper Power' },
+              { day: 'Tue', completed: true, label: 'Lower Volume' },
+              { day: 'Wed', completed: false, label: 'Rest / Sauna' },
+              { day: 'Thu', completed: true, label: 'Push Hyper' },
+              { day: 'Fri', completed: true, label: 'Today (Active)' },
+              { day: 'Sat', completed: false, label: 'MetCon' },
+              { day: 'Sun', completed: false, label: 'Rest' },
+            ].map((item, i) => (
+              <div
+                key={i}
+                className={`p-2.5 sm:p-3 rounded-2xl border transition-all ${
+                  item.completed
+                    ? 'bg-[#f97316]/10 border-[#f97316]/40 text-white'
+                    : 'bg-zinc-950/60 border-white/5 text-zinc-500'
+                }`}
+              >
+                <span className="text-[10px] uppercase font-bold block mb-1">{item.day}</span>
+                <div className="flex justify-center my-1">
+                  {item.completed ? (
+                    <CheckCircle2 className="w-5 h-5 text-[#f97316]" />
+                  ) : (
+                    <span className="w-5 h-5 rounded-full border border-zinc-700 block" />
+                  )}
+                </div>
+                <span className="text-[9px] truncate block text-zinc-400">{item.label}</span>
               </div>
-              <span className="text-[9px] truncate block text-zinc-400">{item.label}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
         {/* Footnote stats */}

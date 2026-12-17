@@ -458,7 +458,7 @@ export const Hero: React.FC<HeroProps> = ({ onContactClick, onExplorePlans }) =>
                 <div className="hero-bezel-beam" aria-hidden="true" />
 
                 {/* Inner Core Media Enclosure (scales smoothly to viewport height on desktop so Hero fits above the fold) */}
-                <div className="relative rounded-[1.5rem] overflow-hidden bg-zinc-950 aspect-[16/10] sm:aspect-[16/11] lg:aspect-auto lg:h-[clamp(330px,54vh,510px)] group">
+                <div className="relative rounded-[1.5rem] overflow-hidden bg-zinc-950 aspect-[4/3] sm:aspect-[16/11] lg:aspect-auto lg:h-[clamp(330px,54vh,510px)] group">
                   {/* Instant First-Paint Poster Layer (Generated via Nano Banana) */}
                   <img
                     src="/images/hero-gym-poster.jpg"
@@ -510,27 +510,27 @@ export const Hero: React.FC<HeroProps> = ({ onContactClick, onExplorePlans }) =>
                             y: { duration: 4.5, repeat: Infinity, ease: 'easeInOut', delay: 0.6 },
                           }
                     }
-                    className="absolute top-3.5 left-3.5 right-3.5 sm:top-4 sm:left-4 sm:right-4 z-10 flex items-center justify-between gap-2"
+                    className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-10 flex items-center justify-between gap-1.5 sm:gap-2"
                   >
-                    <div className="hero-glass-surface hero-font-tech px-3 py-1.5 rounded-full flex items-center gap-2">
+                    <div className="hero-glass-surface hero-font-tech px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full flex items-center gap-1.5 sm:gap-2 shrink-0">
                       {/* Animated 3-Bar Live Telemetry Equalizer */}
-                      <span className="inline-flex items-end gap-[2px] h-3" aria-hidden="true">
+                      <span className="inline-flex items-end gap-[2px] h-3 shrink-0" aria-hidden="true">
                         <span className="hero-eq-bar h-2" style={{ animationDelay: '0s' }} />
                         <span className="hero-eq-bar h-3" style={{ animationDelay: '0.25s' }} />
                         <span className="hero-eq-bar h-2.5" style={{ animationDelay: '0.5s' }} />
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-200">
+                      <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.14em] text-zinc-200 whitespace-nowrap">
                         3 Branches Live
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <div className="hero-glass-surface hero-font-tech px-3 py-1.5 rounded-full flex items-center gap-2">
-                        <span className="relative flex h-2 w-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                      <div className="hero-glass-surface hero-font-tech px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full flex items-center gap-1.5 sm:gap-2 shrink-0">
+                        <span className="relative flex h-2 w-2 shrink-0">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
                         </span>
-                        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+                        <span className="text-[9px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.14em] text-white whitespace-nowrap">
                           Facility Open
                         </span>
                       </div>
@@ -540,7 +540,7 @@ export const Hero: React.FC<HeroProps> = ({ onContactClick, onExplorePlans }) =>
                         whileHover={prefersReducedMotion ? {} : { scale: 1.1 }}
                         whileTap={prefersReducedMotion ? {} : { scale: 0.92 }}
                         onClick={handleTogglePlayback}
-                        className="hero-glass-surface w-8 h-8 rounded-full flex items-center justify-center text-zinc-200 hover:text-[#f97316] hover:border-[#f97316]/45 transition-colors cursor-pointer"
+                        className="hero-glass-surface w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-zinc-200 hover:text-[#f97316] hover:border-[#f97316]/45 transition-colors cursor-pointer shrink-0"
                         aria-label={isVideoPlaying ? 'Pause hero video' : 'Play hero video'}
                         title={isVideoPlaying ? 'Pause video' : 'Play video'}
                       >
@@ -608,7 +608,7 @@ export const Hero: React.FC<HeroProps> = ({ onContactClick, onExplorePlans }) =>
         transition={{ duration: 0.65, delay: prefersReducedMotion ? 0 : 0.62, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full mt-3 pt-3 border-t border-white/[0.07]"
       >
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 md:gap-6">
           {EDITORIAL_PILLARS.map((item, idx) => {
             const isActive = !prefersReducedMotion && activePillar === idx;
             return (

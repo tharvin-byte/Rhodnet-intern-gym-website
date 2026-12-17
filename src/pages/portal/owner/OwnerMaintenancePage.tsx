@@ -234,8 +234,8 @@ export const OwnerMaintenancePage: React.FC<OwnerMaintenancePageProps> = ({
             </div>
           </div>
 
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[740px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Ticket ID</th>
@@ -312,8 +312,8 @@ export const OwnerMaintenancePage: React.FC<OwnerMaintenancePageProps> = ({
           ========================================================================= */}
       {activeTab === 'equipment' && (
         <div className="space-y-4">
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[740px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Equipment Unit</th>
@@ -378,7 +378,7 @@ export const OwnerMaintenancePage: React.FC<OwnerMaintenancePageProps> = ({
         <div className="space-y-6">
           {/* Top Section: Sanitation & Area Inspection Log */}
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex items-center justify-between">
+            <div className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-lg font-black uppercase text-white font-teko mb-0.5">
                   Sanitation & Area Inspection Log

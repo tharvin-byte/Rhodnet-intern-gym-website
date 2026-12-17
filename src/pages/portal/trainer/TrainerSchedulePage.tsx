@@ -509,7 +509,7 @@ export const TrainerSchedulePage: React.FC<TrainerSchedulePageProps> = ({
               {/* Client or Roster Info */}
               {selectedSession.clientName && (
                 <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-[10px] font-black uppercase text-zinc-400">Assigned Athlete</span>
                     <button
                       onClick={() => onNavigateTab('clients', selectedSession.clientId)}
@@ -533,7 +533,7 @@ export const TrainerSchedulePage: React.FC<TrainerSchedulePageProps> = ({
               {/* Group Roster if applicable */}
               {selectedSession.roster && (
                 <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-[10px] font-black uppercase text-zinc-400">
                       Participant Roster ({selectedSession.roster.length} Confirmed)
                     </span>
@@ -711,7 +711,7 @@ export const TrainerSchedulePage: React.FC<TrainerSchedulePageProps> = ({
 
               {/* Multi-discipline / Focus Tags (Multiple Session Types) */}
               <div className="p-3 rounded-2xl bg-black/30 border border-white/5 space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <label className="text-zinc-300 font-semibold flex items-center gap-1.5 text-[11px]">
                     <Tag className="w-3 h-3 text-[#f97316]" /> Session Focus Tags & Disciplines (Optional)
                   </label>
@@ -741,7 +741,7 @@ export const TrainerSchedulePage: React.FC<TrainerSchedulePageProps> = ({
 
               {/* Schedule Multiple Sessions / Recurring Batch */}
               <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <span className="text-xs font-bold text-white flex items-center gap-1.5">
                       <Repeat className="w-3.5 h-3.5 text-[#f97316]" /> Schedule Multiple Sessions
@@ -778,7 +778,7 @@ export const TrainerSchedulePage: React.FC<TrainerSchedulePageProps> = ({
 
                 {isMultiSession && (
                   <div className="space-y-3 pt-2 border-t border-white/5">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-zinc-400 mb-1 font-semibold text-[11px]">Repeat Frequency</label>
                         <select
@@ -822,7 +822,7 @@ export const TrainerSchedulePage: React.FC<TrainerSchedulePageProps> = ({
                 )}
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-zinc-400 mb-1 font-semibold">Date</label>
                   <input

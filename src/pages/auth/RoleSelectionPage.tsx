@@ -34,35 +34,35 @@ export const RoleSelectionPage: React.FC<RoleSelectionPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-white flex flex-col justify-between py-8 px-4 sm:px-6 lg:px-8 relative selection:bg-[#f97316] selection:text-black">
+    <div className="min-h-screen bg-[#09090b] text-white flex flex-col justify-between py-6 sm:py-8 px-4 sm:px-6 lg:px-8 relative selection:bg-[#f97316] selection:text-black overflow-x-clip">
       {/* Background ambient lighting */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-[#f97316]/10 rounded-full blur-[140px]" />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[min(700px,95vw)] h-[350px] bg-[#f97316]/10 rounded-full blur-[140px]" />
         <div className="absolute bottom-10 left-10 w-80 h-80 bg-amber-500/5 rounded-full blur-[120px]" />
         <div className="absolute top-10 right-10 w-72 h-72 bg-orange-600/5 rounded-full blur-[100px]" />
       </div>
 
       {/* Top Header Bar */}
-      <header className="relative z-10 max-w-6xl mx-auto w-full flex items-center justify-between py-2">
+      <header className="relative z-10 max-w-6xl mx-auto w-full flex items-center justify-between gap-2 py-2">
         <button
           onClick={onBackToHome}
-          className="inline-flex items-center gap-2 text-xs uppercase tracking-wider font-extrabold text-zinc-400 hover:text-white transition-colors cursor-pointer px-3.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10"
+          className="inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs uppercase tracking-wider font-extrabold text-zinc-400 hover:text-white transition-colors cursor-pointer px-3 sm:px-3.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 whitespace-nowrap shrink-0"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
           <span>Back to FitClub</span>
         </button>
 
-        <div className="flex items-center gap-2 select-none">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#f97316] via-[#ea580c] to-amber-600 flex items-center justify-center text-black font-black text-base shadow-md shadow-[#f97316]/25">
+        <div className="flex items-center gap-2 select-none shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-[#f97316] via-[#ea580c] to-amber-600 flex items-center justify-center text-black font-black text-sm sm:text-base shadow-md shadow-[#f97316]/25">
             FC
           </div>
-          <span className="text-xl font-black tracking-wider text-white">
+          <span className="text-lg sm:text-xl font-black tracking-wider text-white">
             FIT<span className="text-[#f97316]">CLUB</span>
           </span>
         </div>
 
-        <div className="w-28 flex justify-end">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 hidden sm:inline-block">
+        <div className="hidden sm:flex w-28 justify-end">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
             Portal Gateway
           </span>
         </div>

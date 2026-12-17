@@ -149,11 +149,11 @@ export const OwnerFinancePage: React.FC<OwnerFinancePageProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white font-bold focus:border-amber-500 outline-none cursor-pointer"
+            className="w-full sm:w-auto px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white font-bold focus:border-amber-500 outline-none cursor-pointer"
           >
             <option value="This Month (Oct 2026)">This Month (Oct 2026)</option>
             <option value="Last Month (Sep 2026)">Last Month (Sep 2026)</option>
@@ -357,8 +357,8 @@ export const OwnerFinancePage: React.FC<OwnerFinancePageProps> = ({
             </select>
           </div>
 
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[780px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Invoice ID</th>
@@ -417,8 +417,8 @@ export const OwnerFinancePage: React.FC<OwnerFinancePageProps> = ({
           ========================================================================= */}
       {activeTab === 'expenses' && (
         <div className="space-y-4">
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[720px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Category</th>

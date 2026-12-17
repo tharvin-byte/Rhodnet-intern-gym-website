@@ -35,7 +35,7 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
       aria-labelledby="plans-heading"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
+
         {/* Section Heading & Copy */}
         <motion.div
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
@@ -93,13 +93,13 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
           <div
             role="tablist"
             aria-label="Plan category switcher"
-            className="inline-flex p-1.5 rounded-full bg-[#121217] border border-white/10 backdrop-blur-md shadow-xl"
+            className="flex max-w-full overflow-x-auto no-scrollbar p-1 sm:p-1.5 rounded-full bg-[#121217] border border-white/10 backdrop-blur-md shadow-xl"
           >
             <button
               role="tab"
               aria-selected={activeTab === 'membership'}
               onClick={() => setActiveTab('membership')}
-              className={`relative px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-colors duration-200 cursor-pointer isolate flex items-center gap-2 ${
+              className={`relative px-3.5 sm:px-7 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-sm font-extrabold uppercase tracking-wider transition-colors duration-200 cursor-pointer isolate flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 ${
                 activeTab === 'membership' ? 'text-black' : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -111,7 +111,7 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
                 />
               )}
               <span className="relative z-10">Standard Memberships</span>
-              <span className={`relative z-10 text-[10px] px-1.5 py-0.5 rounded font-black ${
+              <span className={`hidden sm:inline relative z-10 text-[10px] px-1.5 py-0.5 rounded font-black ${
                 activeTab === 'membership' ? 'bg-black/20 text-black' : 'bg-white/10 text-zinc-400'
               }`}>
                 3 Tiers
@@ -122,7 +122,7 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
               role="tab"
               aria-selected={activeTab === 'specialized'}
               onClick={() => setActiveTab('specialized')}
-              className={`relative px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-colors duration-200 cursor-pointer isolate flex items-center gap-2 ${
+              className={`relative px-3.5 sm:px-7 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-sm font-extrabold uppercase tracking-wider transition-colors duration-200 cursor-pointer isolate flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 ${
                 activeTab === 'specialized' ? 'text-black' : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -134,7 +134,7 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
                 />
               )}
               <span className="relative z-10">Specialized Coaching</span>
-              <span className={`relative z-10 text-[10px] px-1.5 py-0.5 rounded font-black ${
+              <span className={`hidden sm:inline relative z-10 text-[10px] px-1.5 py-0.5 rounded font-black ${
                 activeTab === 'specialized' ? 'bg-black/20 text-black' : 'bg-white/10 text-zinc-400'
               }`}>
                 4 Programs
@@ -162,11 +162,10 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
                     viewport={{ once: true }}
                     transition={{ duration: 0.4, delay: prefersReducedMotion ? 0 : idx * 0.1 }}
                     whileHover={prefersReducedMotion ? {} : { y: -6 }}
-                    className={`relative rounded-3xl p-8 flex flex-col justify-between transition-all duration-300 ${
-                      isPopular
-                        ? 'bg-gradient-to-b from-[#181822] via-[#14141c] to-[#101015] border-2 border-[#f97316]/70 shadow-2xl shadow-[#f97316]/15'
-                        : 'bg-[#121217] border border-white/10 hover:border-white/25 shadow-xl shadow-black/60'
-                    }`}
+                    className={`relative rounded-3xl p-8 flex flex-col justify-between transition-all duration-300 ${isPopular
+                      ? 'bg-gradient-to-b from-[#181822] via-[#14141c] to-[#101015] border-2 border-[#f97316]/70 shadow-2xl shadow-[#f97316]/15'
+                      : 'bg-[#121217] border border-white/10 hover:border-white/25 shadow-xl shadow-black/60'
+                      }`}
                   >
                     {/* Restrained 'MOST POPULAR' Badge */}
                     {isPopular && (
@@ -207,9 +206,8 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
                         </span>
                         {plan.features.map((feature) => (
                           <div key={feature} className="flex items-center gap-3">
-                            <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-                              isPopular ? 'bg-[#f97316] text-black shadow-sm' : 'bg-white/10 text-[#f97316]'
-                            }`}>
+                            <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${isPopular ? 'bg-[#f97316] text-black shadow-sm' : 'bg-white/10 text-[#f97316]'
+                              }`}>
                               <Check className="w-3.5 h-3.5 stroke-[3]" />
                             </div>
                             <span className="text-sm font-semibold text-zinc-200">{feature}</span>
@@ -224,11 +222,10 @@ export const MembershipPlans: React.FC<MembershipPlansProps> = ({
                         whileTap={prefersReducedMotion ? {} : { scale: 0.97 }}
                         whileHover={prefersReducedMotion ? {} : { scale: 1.02 }}
                         onClick={() => onViewPlan(plan)}
-                        className={`w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316] ${
-                          isPopular
-                            ? 'bg-[#f97316] hover:bg-[#fb923c] text-black shadow-lg shadow-[#f97316]/25'
-                            : 'bg-white/10 hover:bg-white/20 text-white border border-white/10 hover:border-white/20'
-                        }`}
+                        className={`w-full py-4 rounded-xl font-extrabold text-sm uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316] ${isPopular
+                          ? 'bg-[#f97316] hover:bg-[#fb923c] text-black shadow-lg shadow-[#f97316]/25'
+                          : 'bg-white/10 hover:bg-white/20 text-white border border-white/10 hover:border-white/20'
+                          }`}
                         aria-label={`View details for ${plan.name}`}
                       >
                         <span>{plan.ctaText}</span>

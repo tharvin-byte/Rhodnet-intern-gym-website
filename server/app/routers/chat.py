@@ -1,15 +1,22 @@
 import asyncio
 import json
+import logging
+import os
 import secrets
 from datetime import datetime, timezone
+from pathlib import Path
+from dotenv import dotenv_values
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from google import genai
+from google.genai import types
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from ..auth_utils import require_role
 from ..database import SessionLocal, get_db
 from ..models import (
     Booking,
+    Branch,
     ChatMessage,
     ChatThread,
     ClassSession,
@@ -18,10 +25,28 @@ from ..models import (
     ServiceRequest,
     User,
     WorkoutExecution,
+    WorkoutHistory,
     WorkoutPlan,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["AI Chatbot"])
+
+ENV_FILE_PATH = Path(__file__).resolve().parents[2] / ".env"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+PLACEHOLDER_KEYS = {"", "your_gemini_api_key_here", "your-api-key-here", "paste_your_key_here"}
+
+
+def get_gemini_settings() -> tuple[str, str]:
+    """Read GEMINI_API_KEY and GEMINI_MODEL freshly from server/.env (or process env)."""
+    env_map = dotenv_values(ENV_FILE_PATH) if ENV_FILE_PATH.exists() else {}
+    api_key = str(env_map.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
+    if api_key.lower() in PLACEHOLDER_KEYS:
+        api_key = ""
+    model = str(
+        env_map.get("GEMINI_MODEL") or os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    ).strip() or DEFAULT_GEMINI_MODEL
+    return api_key, model
 
 
 def serialize_message(m: ChatMessage) -> dict:
@@ -43,18 +68,14 @@ def serialize_thread(t: ChatThread) -> dict:
     }
 
 
-def build_client_context_and_reply(
-    query: str, user: User, db: Session
-) -> tuple[str, list[dict]]:
-    """Assembles live DB context for the authenticated member and generates a grounded reply."""
-    q = query.lower()
-
+def _load_client_snapshot(user: User, db: Session) -> dict:
     today_workout = (
         db.query(WorkoutExecution).filter(WorkoutExecution.user_id == user.id).first()
     )
     assigned_plan = (
         db.query(WorkoutPlan)
         .filter(WorkoutPlan.client_user_id == user.id, WorkoutPlan.status == "Active")
+        .order_by(WorkoutPlan.version.desc())
         .first()
     )
     bookings = (
@@ -62,7 +83,6 @@ def build_client_context_and_reply(
         .filter(Booking.user_id == user.id, Booking.status == "Confirmed")
         .all()
     )
-    next_booking = bookings[0] if bookings else None
     booked_class_ids = {b.class_id for b in bookings if b.class_id}
     classes = db.query(ClassSession).all()
     open_classes = [c for c in classes if c.id not in booked_class_ids and c.spots_remaining > 0]
@@ -76,8 +96,38 @@ def build_client_context_and_reply(
         )
         .first()
     )
+    recent_history = (
+        db.query(WorkoutHistory)
+        .filter(WorkoutHistory.user_id == user.id)
+        .order_by(WorkoutHistory.created_at.desc())
+        .limit(5)
+        .all()
+    )
+    return {
+        "today_workout": today_workout,
+        "assigned_plan": assigned_plan,
+        "bookings": bookings,
+        "open_classes": open_classes,
+        "membership": membership,
+        "pending_checkup": pending_checkup,
+        "recent_history": recent_history,
+    }
 
-    # Self-contained DB-grounded FitClub AI response (no external API key required)
+
+def build_client_context_and_reply(
+    query: str, user: User, db: Session, snapshot: dict | None = None
+) -> tuple[str, list[dict]]:
+    """Assembles live DB context for the authenticated member and generates a deterministic reply + action chips."""
+    q = query.lower()
+    snap = snapshot or _load_client_snapshot(user, db)
+    today_workout = snap["today_workout"]
+    assigned_plan = snap["assigned_plan"]
+    bookings = snap["bookings"]
+    next_booking = bookings[0] if bookings else None
+    open_classes = snap["open_classes"]
+    membership = snap["membership"]
+    pending_checkup = snap["pending_checkup"]
+
     actions: list[dict] = []
 
     if q and any(k in q for k in ("today", "workout", "exercise")):
@@ -214,6 +264,200 @@ def build_client_context_and_reply(
     return fallback_text, actions
 
 
+def _build_client_system_prompt(user: User, snap: dict) -> str:
+    today_workout = snap["today_workout"]
+    assigned_plan = snap["assigned_plan"]
+    bookings = snap["bookings"]
+    open_classes = snap["open_classes"]
+    membership = snap["membership"]
+    pending_checkup = snap["pending_checkup"]
+    recent_history = snap["recent_history"]
+
+    workout_block = "None scheduled today."
+    if today_workout:
+        exercises = json.loads(today_workout.exercises_json or "[]")
+        ex_names = ", ".join(ex.get("name", "Exercise") for ex in exercises[:8])
+        workout_block = (
+            f"{today_workout.title} ({today_workout.category}, {today_workout.estimated_duration}, "
+            f"Status: {today_workout.status}, {today_workout.progress_percent}% complete, "
+            f"Coach: {today_workout.trainer_name or user.assigned_trainer_name or 'Coach Marcus Vance'}; "
+            f"Exercises: {ex_names or 'See Workout Execution'})"
+        )
+
+    plan_block = "No active mesocycle assigned."
+    if assigned_plan:
+        days = json.loads(assigned_plan.days_json or "[]")
+        day_titles = ", ".join(
+            f"Day {d.get('dayNumber', '?')}: {d.get('title', 'Session')}"
+            for d in days[:7]
+        )
+        plan_block = (
+            f"{assigned_plan.name} ({assigned_plan.weekly_split_name}, Week {assigned_plan.current_week} of "
+            f"{assigned_plan.duration_weeks}, Goal: {assigned_plan.fitness_goal or assigned_plan.coaching_objective}, "
+            f"Dates: {assigned_plan.start_date} to {assigned_plan.end_date}; Split: {day_titles})"
+        )
+
+    booking_block = (
+        "; ".join(
+            f"{b.session_title} ({b.type}) on {b.date} {b.start_time}-{b.end_time} with {b.trainer_name} at {b.location}"
+            for b in bookings[:5]
+        )
+        or "No upcoming confirmed bookings."
+    )
+    classes_block = (
+        "; ".join(
+            f"{c.title} on {c.date} at {c.start_time} ({c.spots_remaining} spots left)"
+            for c in open_classes[:5]
+        )
+        or "No open group classes available."
+    )
+    membership_block = (
+        f"{membership.plan_name} ({membership.plan_tier} Tier, Status: {membership.status}, "
+        f"Rate: {membership.monthly_rate} / {membership.billing_cycle}, Next Renewal: {membership.renewal_date})"
+        if membership
+        else "Membership details unavailable."
+    )
+    history_block = (
+        "; ".join(f"{h.date}: {h.name} ({h.tonnage}, {h.duration})" for h in recent_history)
+        or "No recent completed logs."
+    )
+    checkup_block = (
+        f"Pending Weekly Health Checkup ({pending_checkup.status})"
+        if pending_checkup
+        else "No pending checkup."
+    )
+
+    return (
+        "You are FitClub AI, an elite personal fitness concierge and training assistant inside the FitClub Client Portal.\n"
+        "Respond in a warm, clear, executive coaching tone using ONLY the live member context below and sound, evidence-based training guidance. "
+        "Never invent bookings, rates, or exercises that contradict the member profile.\n"
+        "Formatting rules:\n"
+        "- Use short `### Heading` sections only when organizing multi-part answers.\n"
+        "- Use `**bold**` for key metrics, plan names, times, and cues.\n"
+        "- Use clean bullet points starting with `- ` for lists, and keep answers concise, practical, and easy to scan.\n\n"
+        f"MEMBER PROFILE:\n"
+        f"- Name: {user.name} (Member ID: {user.member_number})\n"
+        f"- Assigned Coach: {user.assigned_trainer_name or 'Coach Marcus Vance'}\n"
+        f"- Membership: {membership_block}\n"
+        f"- Active Training Plan: {plan_block}\n"
+        f"- Today's Workout: {workout_block}\n"
+        f"- Confirmed Bookings: {booking_block}\n"
+        f"- Open Group Classes: {classes_block}\n"
+        f"- Recent Workout History: {history_block}\n"
+        f"- Health Checkup Status: {checkup_block}"
+    )
+
+
+def _build_gemini_history(messages: list[ChatMessage]) -> list[types.Content]:
+    contents: list[types.Content] = []
+    for m in messages[-12:]:
+        role = "model" if m.role == "assistant" else "user"
+        text = (m.content or "").strip()
+        if text:
+            contents.append(types.Content(role=role, parts=[types.Part.from_text(text=text)]))
+    return contents
+
+
+def _build_client_sse_response(
+    thread_id: str,
+    thread_title: str,
+    history_messages: list[ChatMessage],
+    query: str,
+    current_user: User,
+    db: Session,
+    include_thread_title: bool = False,
+) -> StreamingResponse:
+    snap = _load_client_snapshot(current_user, db)
+    fallback_reply, actions = build_client_context_and_reply(query, current_user, db, snap)
+    system_prompt = _build_client_system_prompt(current_user, snap)
+    gemini_contents = _build_gemini_history(history_messages)
+    if not gemini_contents or gemini_contents[-1].role != "user":
+        gemini_contents.append(types.Content(role="user", parts=[types.Part.from_text(text=query)]))
+
+    api_key, model_name = get_gemini_settings()
+    assistant_id = f"msg-a-{secrets.token_hex(4)}"
+    assistant_ts = datetime.now().strftime("%I:%M %p")
+
+    async def sse_generator():
+        emitted_parts: list[str] = []
+        provider = "local-db"
+
+        if api_key:
+            try:
+                client = genai.Client(api_key=api_key)
+                stream = await client.aio.models.generate_content_stream(
+                    model=model_name,
+                    contents=gemini_contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        temperature=0.5,
+                        max_output_tokens=900,
+                    ),
+                )
+                async for chunk in stream:
+                    text = getattr(chunk, "text", None) or ""
+                    if text:
+                        emitted_parts.append(text)
+                        yield f"event: token\ndata: {json.dumps({'token': text})}\n\n"
+                if emitted_parts:
+                    provider = "gemini"
+            except Exception as exc:
+                logger.warning("Gemini streaming error, falling back to local DB reply: %s", exc)
+
+        if not emitted_parts:
+            words = fallback_reply.split(" ")
+            for i, word in enumerate(words):
+                token = word if i == len(words) - 1 else f"{word} "
+                emitted_parts.append(token)
+                yield f"event: token\ndata: {json.dumps({'token': token})}\n\n"
+                await asyncio.sleep(0.015)
+
+        final_content = "".join(emitted_parts).strip() or fallback_reply
+
+        save_db = SessionLocal()
+        try:
+            save_db.add(
+                ChatMessage(
+                    id=assistant_id,
+                    thread_id=thread_id,
+                    role="assistant",
+                    content=final_content,
+                    actions_json=json.dumps(actions),
+                    timestamp=assistant_ts,
+                )
+            )
+            t_row = save_db.query(ChatThread).filter(ChatThread.id == thread_id).first()
+            if t_row:
+                t_row.updated_at = datetime.now(timezone.utc)
+            save_db.commit()
+        finally:
+            save_db.close()
+
+        done_payload: dict = {
+            "id": assistant_id,
+            "content": final_content,
+            "timestamp": assistant_ts,
+            "actions": actions,
+            "provider": provider,
+        }
+        if include_thread_title:
+            done_payload["threadTitle"] = thread_title
+
+        yield f"event: done\ndata: {json.dumps(done_payload)}\n\n"
+
+    return StreamingResponse(sse_generator(), media_type="text/event-stream")
+
+
+@router.get("/api/client/chat/status")
+def chat_engine_status(current_user: User = Depends(require_role("CLIENT"))):
+    api_key, model_name = get_gemini_settings()
+    return {
+        "geminiConfigured": bool(api_key),
+        "model": model_name,
+        "memberNumber": current_user.member_number,
+    }
+
+
 @router.get("/api/client/chat/threads")
 def list_threads(
     current_user: User = Depends(require_role("CLIENT")),
@@ -301,41 +545,17 @@ async def stream_thread_message(
     )
     db.add(user_msg)
     db.commit()
+    db.refresh(thread)
 
-    full_reply, actions = build_client_context_and_reply(content_clean, current_user, db)
-    assistant_id = f"msg-a-{secrets.token_hex(4)}"
-    assistant_ts = datetime.now().strftime("%I:%M %p")
-
-    async def sse_generator():
-        # Stream word-by-word tokens like ChatGPT
-        words = full_reply.split(" ")
-        for i, word in enumerate(words):
-            chunk = word if i == len(words) - 1 else f"{word} "
-            yield f"event: token\ndata: {json.dumps({'token': chunk})}\n\n"
-            await asyncio.sleep(0.015)
-
-        # Persist final assistant message
-        save_db = SessionLocal()
-        try:
-            a_msg = ChatMessage(
-                id=assistant_id,
-                thread_id=thread_id,
-                role="assistant",
-                content=full_reply,
-                actions_json=json.dumps(actions),
-                timestamp=assistant_ts,
-            )
-            save_db.add(a_msg)
-            t_row = save_db.query(ChatThread).filter(ChatThread.id == thread_id).first()
-            if t_row:
-                t_row.updated_at = datetime.now(timezone.utc)
-            save_db.commit()
-        finally:
-            save_db.close()
-
-        yield f"event: done\ndata: {json.dumps({'id': assistant_id, 'content': full_reply, 'timestamp': assistant_ts, 'actions': actions, 'threadTitle': thread.title})}\n\n"
-
-    return StreamingResponse(sse_generator(), media_type="text/event-stream")
+    return _build_client_sse_response(
+        thread_id=thread.id,
+        thread_title=thread.title,
+        history_messages=list(thread.messages),
+        query=content_clean,
+        current_user=current_user,
+        db=db,
+        include_thread_title=True,
+    )
 
 
 @router.post("/api/client/chat/threads/{thread_id}/regenerate")
@@ -361,47 +581,22 @@ async def regenerate_last_message(
     if not last_user:
         raise HTTPException(status_code=400, detail="No user message to regenerate from.")
 
-    full_reply, actions = build_client_context_and_reply(last_user.content, current_user, db)
-    assistant_id = f"msg-a-{secrets.token_hex(4)}"
-    assistant_ts = datetime.now().strftime("%I:%M %p")
-
-    async def sse_generator():
-        words = full_reply.split(" ")
-        for i, word in enumerate(words):
-            chunk = word if i == len(words) - 1 else f"{word} "
-            yield f"event: token\ndata: {json.dumps({'token': chunk})}\n\n"
-            await asyncio.sleep(0.015)
-
-        save_db = SessionLocal()
-        try:
-            save_db.add(
-                ChatMessage(
-                    id=assistant_id,
-                    thread_id=thread_id,
-                    role="assistant",
-                    content=full_reply,
-                    actions_json=json.dumps(actions),
-                    timestamp=assistant_ts,
-                )
-            )
-            save_db.commit()
-        finally:
-            save_db.close()
-
-        yield f"event: done\ndata: {json.dumps({'id': assistant_id, 'content': full_reply, 'timestamp': assistant_ts, 'actions': actions})}\n\n"
-
-    return StreamingResponse(sse_generator(), media_type="text/event-stream")
+    return _build_client_sse_response(
+        thread_id=thread.id,
+        thread_title=thread.title,
+        history_messages=list(thread.messages),
+        query=last_user.content,
+        current_user=current_user,
+        db=db,
+        include_thread_title=False,
+    )
 
 
 class PublicChatPayload(BaseModel):
     query: str = Field(min_length=1)
 
 
-@router.post("/api/public/chat")
-def public_plan_advisor(body: PublicChatPayload, db: Session = Depends(get_db)):
-    q = body.query.lower()
-    plans = db.query(MembershipPlan).filter(MembershipPlan.is_active == True).all()  # noqa: E712
-
+def _public_fallback_response(q: str, plans: list[MembershipPlan]) -> dict:
     if "difference" in q or "compare" in q or ("basic" in q and "premium" in q):
         return {
             "text": (
@@ -493,3 +688,51 @@ def public_plan_advisor(body: PublicChatPayload, db: Session = Depends(get_db)):
             {"label": "Book 1-on-1 Trial", "actionType": "contact_trial"},
         ],
     }
+
+
+@router.post("/api/public/chat")
+async def public_plan_advisor(body: PublicChatPayload, db: Session = Depends(get_db)):
+    q = body.query.lower()
+    plans = db.query(MembershipPlan).filter(MembershipPlan.is_active == True).all()  # noqa: E712
+    fallback = _public_fallback_response(q, plans)
+
+    api_key, model_name = get_gemini_settings()
+    if not api_key:
+        return fallback
+
+    branches = db.query(Branch).all()
+    plans_summary = "\n".join(
+        f"- {p.name} ({p.category}, {p.tier}): ${p.monthly_rate}/mo | ${p.quarterly_rate}/qtr | ${p.annual_rate}/yr — {p.tagline}"
+        for p in plans
+    )
+    branches_summary = "\n".join(
+        f"- {b.name} ({b.city}): {b.address}, Hours: {b.operating_hours}"
+        for b in branches
+    )
+
+    system_prompt = (
+        "You are the FitClub Membership Advisor on the public homepage. Answer concisely, warmly, and accurately using ONLY the live gym data below. "
+        "Use **bold** for plan names and prices, and short bullet lines ('• ') when listing options.\n\n"
+        f"ACTIVE MEMBERSHIP PLANS:\n{plans_summary}\n\n"
+        f"FACILITY BRANCHES:\n{branches_summary}\n\n"
+        "Visitors can book a complimentary 1-on-1 Facility Tour & Trial via the Contact section."
+    )
+
+    try:
+        client = genai.Client(api_key=api_key)
+        response = await client.aio.models.generate_content(
+            model=model_name,
+            contents=body.query.strip(),
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=0.5,
+                max_output_tokens=500,
+            ),
+        )
+        reply_text = (getattr(response, "text", None) or "").strip()
+        if reply_text:
+            return {"text": reply_text, "actions": fallback.get("actions", [])}
+    except Exception as exc:
+        logger.warning("Gemini public advisor error, falling back to deterministic reply: %s", exc)
+
+    return fallback

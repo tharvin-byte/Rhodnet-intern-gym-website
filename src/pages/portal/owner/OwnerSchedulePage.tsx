@@ -344,8 +344,8 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
           ========================================================================= */}
       {activeTab === 'classes' && (
         <div className="space-y-4">
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[680px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Class Session</th>
@@ -399,8 +399,8 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
             </p>
           </div>
 
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[680px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Athlete / Member</th>
@@ -468,7 +468,7 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
           ========================================================================= */}
       {activeTab === 'attendance' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex items-center justify-between">
+          <div className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-black uppercase text-white font-teko mb-0.5">
                 Real-Time Turnstile & Class Attendance
@@ -483,8 +483,8 @@ export const OwnerSchedulePage: React.FC<OwnerSchedulePageProps> = ({
             </div>
           </div>
 
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[640px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Check-in Time</th>

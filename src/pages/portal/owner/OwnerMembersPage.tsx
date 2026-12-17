@@ -532,8 +532,8 @@ export const OwnerMembersPage: React.FC<OwnerMembersPageProps> = ({
             </div>
           </div>
 
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[760px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Member</th>

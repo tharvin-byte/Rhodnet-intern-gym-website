@@ -1159,7 +1159,7 @@ export const MemberServicesPage: React.FC<MemberServicesPageProps> = ({ currentU
             </div>
 
             {/* Quick QR Pre-fill Simulator */}
-            <div className="p-3.5 rounded-2xl bg-zinc-950 border border-white/5 flex items-center justify-between text-xs text-zinc-400">
+            <div className="p-3.5 rounded-2xl bg-zinc-950 border border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
               <span className="flex items-center gap-1.5">
                 <QrCode className="w-3.5 h-3.5 text-[#f97316]" />
                 Simulate Station QR Scan:

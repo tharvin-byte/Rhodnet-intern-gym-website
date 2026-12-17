@@ -122,8 +122,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({
 
   return (
     <div
-      className={`bg-[#09090b] text-white flex flex-col md:flex-row selection:bg-[#f97316] selection:text-black ${
-        isChatbotView ? 'h-screen overflow-hidden' : 'min-h-screen'
+      className={`bg-[#09090b] text-white flex flex-col md:flex-row selection:bg-[#f97316] selection:text-black overflow-x-clip ${
+        isChatbotView ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
       }`}
     >
       {/* =========================================================================
@@ -162,11 +162,10 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               <button
                 key={item.id}
                 onClick={() => onNavigateTab(item.id)}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all cursor-pointer group ${
-                  isActive
-                    ? 'bg-[#f97316] text-black shadow-lg shadow-[#f97316]/20 font-black'
-                    : 'text-zinc-400 hover:text-white hover:bg-white/5'
-                }`}
+                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all cursor-pointer group ${isActive
+                  ? 'bg-[#f97316] text-black shadow-lg shadow-[#f97316]/20 font-black'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                  }`}
               >
                 <div className="flex items-center gap-3">
                   <Icon className={`w-4 h-4 ${isActive ? 'text-black' : 'text-zinc-400 group-hover:text-white'}`} />
@@ -189,11 +188,10 @@ export const PortalShell: React.FC<PortalShellProps> = ({
           </span>
           <button
             onClick={() => onNavigateTab('services')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'services'
-                ? 'bg-white/10 text-white font-bold border border-white/15'
-                : 'text-zinc-400 hover:text-white hover:bg-white/5'
-            }`}
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'services'
+              ? 'bg-white/10 text-white font-bold border border-white/15'
+              : 'text-zinc-400 hover:text-white hover:bg-white/5'
+              }`}
           >
             <div className="flex items-center gap-3">
               <Wrench className="w-4 h-4 text-[#f97316]" />
@@ -206,11 +204,10 @@ export const PortalShell: React.FC<PortalShellProps> = ({
 
           <button
             onClick={() => onNavigateTab('chatbot')}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'chatbot'
-                ? 'bg-[#f97316]/15 text-white font-bold border border-[#f97316]/30'
-                : 'text-zinc-400 hover:text-white hover:bg-white/5'
-            }`}
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all cursor-pointer ${activeTab === 'chatbot'
+              ? 'bg-[#f97316]/15 text-white font-bold border border-[#f97316]/30'
+              : 'text-zinc-400 hover:text-white hover:bg-white/5'
+              }`}
           >
             <div className="flex items-center gap-3">
               <Bot className="w-4 h-4 text-[#f97316]" />
@@ -252,7 +249,9 @@ export const PortalShell: React.FC<PortalShellProps> = ({
          ========================================================================= */}
       <div
         className={`flex-1 flex flex-col min-w-0 ${
-          isChatbotView ? 'h-full min-h-0 overflow-hidden pb-14 md:pb-0' : 'pb-20 md:pb-8'
+          isChatbotView
+            ? 'h-full min-h-0 overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0'
+            : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-8'
         }`}
       >
         {/* Topbar */}
@@ -277,8 +276,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               {activeTab === 'services'
                 ? 'Member Services'
                 : activeTab === 'chatbot'
-                ? 'Ask Chatbot'
-                : activeTab}
+                  ? 'Ask Chatbot'
+                  : activeTab}
             </span>
           </div>
 
@@ -308,7 +307,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 8, scale: 0.95 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#14141a] border border-white/15 shadow-2xl shadow-black/80 py-3 z-50 overflow-hidden"
+                    className="fixed inset-x-3 top-16 w-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl bg-[#14141a] border border-white/15 shadow-2xl shadow-black/80 py-3 z-50 overflow-hidden"
                   >
                     <div className="px-4 pb-2.5 border-b border-white/10 flex items-center justify-between">
                       <span className="text-xs font-black uppercase tracking-wider text-white">Notifications</span>
@@ -336,9 +335,8 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                               key={notif.id}
                               type="button"
                               onClick={() => handleNotificationClick(notif)}
-                              className={`w-full text-left p-3.5 hover:bg-white/[0.04] transition-colors cursor-pointer block ${
-                                !notif.read ? 'bg-[#f97316]/5' : ''
-                              }`}
+                              className={`w-full text-left p-3.5 hover:bg-white/[0.04] transition-colors cursor-pointer block ${!notif.read ? 'bg-[#f97316]/5' : ''
+                                }`}
                             >
                               <div className="flex items-start justify-between gap-2 mb-1">
                                 <span className="text-xs font-bold text-white leading-tight">
@@ -404,11 +402,11 @@ export const PortalShell: React.FC<PortalShellProps> = ({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 8, scale: 0.95 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 mt-2 w-64 rounded-2xl bg-[#14141a] border border-white/15 shadow-2xl shadow-black/80 py-2 z-50"
+                    className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#14141a] border border-white/15 shadow-2xl shadow-black/80 py-2 z-50"
                   >
                     <div className="px-4 py-3 border-b border-white/10">
-                      <span className="block text-xs font-black text-white">{currentUser.name}</span>
-                      <span className="block text-[11px] text-zinc-400 font-mono">{currentUser.email}</span>
+                      <span className="block text-xs font-black text-white truncate">{currentUser.name}</span>
+                      <span className="block text-[11px] text-zinc-400 font-mono truncate">{currentUser.email}</span>
                       <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#f97316]/15 text-[#f97316] text-[10px] font-black uppercase tracking-wider">
                         Role: {currentUser.role}
                       </div>
@@ -492,7 +490,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
           MOBILE BOTTOM NAVIGATION (Exactly 4 Primary Destinations)
          ========================================================================= */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0e0e12]/95 backdrop-blur-xl border-t border-white/10 px-2 py-2 flex items-center justify-around z-40 shadow-2xl"
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0e0e12]/95 backdrop-blur-xl border-t border-white/10 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around z-40 shadow-2xl"
         aria-label="Mobile Member Navigation"
       >
         {primaryNavItems.map((item) => {
@@ -502,15 +500,18 @@ export const PortalShell: React.FC<PortalShellProps> = ({
             <button
               key={item.id}
               onClick={() => onNavigateTab(item.id)}
-              className={`flex flex-col items-center justify-center py-1 px-3 rounded-xl transition-all cursor-pointer ${
+              className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all cursor-pointer min-w-0 ${
                 isActive ? 'text-[#f97316]' : 'text-zinc-500 hover:text-zinc-300'
               }`}
             >
-              <Icon className="w-5 h-5 mb-1" />
-              <span className={`text-[10px] tracking-tight ${isActive ? 'font-black' : 'font-medium'}`}>
+              <Icon className="w-5 h-5 mb-1 shrink-0" />
+              <span className={`text-[10px] tracking-tight truncate max-w-full ${isActive ? 'font-black' : 'font-medium'}`}>
                 {item.label === 'Schedule & Activity' ? 'Schedule' : item.label}
               </span>
-              {isActive && <span className="w-1 h-1 rounded-full bg-[#f97316] mt-0.5" />}
+              <span
+                className={`w-1 h-1 rounded-full mt-0.5 ${isActive ? 'bg-[#f97316]' : 'bg-transparent'}`}
+                aria-hidden="true"
+              />
             </button>
           );
         })}
@@ -526,7 +527,7 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-[#121217] rounded-3xl p-6 sm:p-8 border border-white/15 max-w-md w-full relative shadow-2xl"
+              className="bg-[#121217] rounded-3xl p-5 sm:p-8 border border-white/15 max-w-md w-full max-h-[90vh] overflow-y-auto relative shadow-2xl"
             >
               <button
                 onClick={() => setIsProfileModalOpen(false)}
@@ -559,25 +560,25 @@ export const PortalShell: React.FC<PortalShellProps> = ({
               </div>
 
               <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/5 flex items-center justify-between">
-                  <span className="text-zinc-400">Email Address</span>
-                  <span className="text-white font-mono">{currentUser.email}</span>
+                <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/5 flex items-center justify-between gap-3">
+                  <span className="text-zinc-400 shrink-0">Email Address</span>
+                  <span className="text-white font-mono truncate text-right">{currentUser.email}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/5 flex items-center justify-between">
-                  <span className="text-zinc-400">Phone Contact</span>
-                  <span className="text-white">{currentUser.phone || '+1 (555) 234-8901'}</span>
+                <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/5 flex items-center justify-between gap-3">
+                  <span className="text-zinc-400 shrink-0">Phone Contact</span>
+                  <span className="text-white truncate text-right">{currentUser.phone || '+1 (555) 234-8901'}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/5 flex items-center justify-between">
-                  <span className="text-zinc-400">Assigned Coach</span>
-                  <span className="text-[#f97316] font-bold">{currentUser.assignedTrainerName || 'Coach Marcus Vance'}</span>
+                <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/5 flex items-center justify-between gap-3">
+                  <span className="text-zinc-400 shrink-0">Assigned Coach</span>
+                  <span className="text-[#f97316] font-bold truncate text-right">{currentUser.assignedTrainerName || 'Coach Marcus Vance'}</span>
                 </div>
-                <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/5 flex items-center justify-between">
-                  <span className="text-zinc-400">Authorized Role</span>
-                  <span className="text-white font-bold">{currentUser.role}</span>
+                <div className="p-3 rounded-xl bg-zinc-950/80 border border-white/5 flex items-center justify-between gap-3">
+                  <span className="text-zinc-400 shrink-0">Authorized Role</span>
+                  <span className="text-white font-bold text-right">{currentUser.role}</span>
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between">
+              <div className="mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
                 <span className="text-[11px] text-zinc-500">Need info updated? Contact front desk.</span>
                 <button
                   type="button"

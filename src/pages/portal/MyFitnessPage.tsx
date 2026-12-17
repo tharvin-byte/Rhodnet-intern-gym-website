@@ -76,7 +76,7 @@ export const MyFitnessPage: React.FC<MyFitnessPageProps> = ({ onOpenWorkout }) =
         </div>
 
         {/* Athletic Tab Switcher */}
-        <div className="flex p-1 bg-zinc-950/80 rounded-2xl border border-white/10 shrink-0">
+        <div className="flex p-1 bg-zinc-950/80 rounded-2xl border border-white/10 w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar shrink-0">
           {[
             { id: 'overview' as const, label: 'My Plan / Overview', icon: Dumbbell },
             { id: 'history' as const, label: 'Workout History', icon: History },
@@ -88,13 +88,13 @@ export const MyFitnessPage: React.FC<MyFitnessPageProps> = ({ onOpenWorkout }) =
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-2 px-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
+                className={`py-2 px-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-[#f97316] text-black shadow-md shadow-[#f97316]/20'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{tab.label}</span>
               </button>
             );
@@ -207,26 +207,24 @@ export const MyFitnessPage: React.FC<MyFitnessPageProps> = ({ onOpenWorkout }) =
                             setInspectedDayNumber(isInspected ? null : item.dayNumber);
                           }
                         }}
-                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer select-none group flex flex-col justify-between min-h-[130px] ${
-                          isCompleted
-                            ? 'bg-emerald-500/10 border-emerald-500/40 shadow-md shadow-emerald-500/10'
-                            : isUpNext
+                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer select-none group flex flex-col justify-between min-h-[130px] ${isCompleted
+                          ? 'bg-emerald-500/10 border-emerald-500/40 shadow-md shadow-emerald-500/10'
+                          : isUpNext
                             ? 'bg-[#f97316]/10 border-[#f97316] shadow-lg shadow-[#f97316]/15 ring-1 ring-[#f97316]/40'
                             : isInspected
-                            ? 'bg-zinc-900 border-[#f97316]/80 shadow-md ring-1 ring-[#f97316]/30'
-                            : 'bg-zinc-950/80 border-white/10 hover:border-white/25 hover:bg-zinc-900/60'
-                        }`}
+                              ? 'bg-zinc-900 border-[#f97316]/80 shadow-md ring-1 ring-[#f97316]/30'
+                              : 'bg-zinc-950/80 border-white/10 hover:border-white/25 hover:bg-zinc-900/60'
+                          }`}
                       >
                         <div>
                           <div className="flex items-center justify-between gap-1 mb-2">
                             <span
-                              className={`text-[10px] font-black uppercase tracking-wider ${
-                                isCompleted
-                                  ? 'text-emerald-400'
-                                  : isUpNext
+                              className={`text-[10px] font-black uppercase tracking-wider ${isCompleted
+                                ? 'text-emerald-400'
+                                : isUpNext
                                   ? 'text-[#f97316]'
                                   : 'text-zinc-400'
-                              }`}
+                                }`}
                             >
                               {item.dayLabel} {item.dayOfWeek ? `• ${item.dayOfWeek.slice(0, 3)}` : ''}
                             </span>
@@ -332,9 +330,8 @@ export const MyFitnessPage: React.FC<MyFitnessPageProps> = ({ onOpenWorkout }) =
                           return (
                             <div
                               key={ex.id}
-                              className={`p-4 rounded-2xl bg-[#121217] border border-white/10 hover:border-white/20 transition-all flex flex-col justify-between gap-3 shadow-sm ${
-                                isOddLast ? 'sm:col-span-2 sm:flex-row sm:items-center' : ''
-                              }`}
+                              className={`p-4 rounded-2xl bg-[#121217] border border-white/10 hover:border-white/20 transition-all flex flex-col justify-between gap-3 shadow-sm ${isOddLast ? 'sm:col-span-2 sm:flex-row sm:items-center' : ''
+                                }`}
                             >
                               <div className="flex items-start gap-3">
                                 <span className="w-7 h-7 rounded-xl bg-[#f97316]/10 border border-[#f97316]/30 text-[#f97316] font-mono font-bold text-xs flex items-center justify-center shrink-0">

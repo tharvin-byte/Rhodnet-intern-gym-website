@@ -325,8 +325,8 @@ export const OwnerLeadsPage: React.FC<OwnerLeadsPageProps> = ({
               })}
             </div>
           ) : (
-            <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-              <table className="w-full text-left">
+            <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+              <table className="w-full min-w-[740px] text-left">
                 <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                   <tr>
                     <th className="py-3 px-4">Lead Name</th>
@@ -382,8 +382,8 @@ export const OwnerLeadsPage: React.FC<OwnerLeadsPageProps> = ({
             </p>
           </div>
 
-          <div className="border border-white/10 rounded-3xl overflow-hidden bg-[#121217] shadow-xl">
-            <table className="w-full text-left">
+          <div className="border border-white/10 rounded-3xl overflow-x-auto bg-[#121217] shadow-xl">
+            <table className="w-full min-w-[720px] text-left">
               <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                 <tr>
                   <th className="py-3 px-4">Athlete Candidate</th>
@@ -447,7 +447,7 @@ export const OwnerLeadsPage: React.FC<OwnerLeadsPageProps> = ({
             {leads.map((lead) => (
               <div
                 key={lead.id}
-                className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex items-center justify-between text-xs"
+                className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
               >
                 <div>
                   <div className="font-bold text-white text-sm">{lead.name}</div>

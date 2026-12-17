@@ -351,7 +351,7 @@ export const TrainerDashboardPage: React.FC<TrainerDashboardPageProps> = ({
             <p className="text-xs text-zinc-400">Active roster members under your coaching supervision</p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
             <div className="relative w-full sm:w-64">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
@@ -372,29 +372,29 @@ export const TrainerDashboardPage: React.FC<TrainerDashboardPageProps> = ({
         </div>
 
         {/* Clients Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="overflow-x-auto -mx-2 px-2">
+          <table className="w-full min-w-[740px] text-left text-xs">
             <thead>
               <tr className="border-b border-white/5 text-[10px] font-black uppercase tracking-wider text-zinc-500">
-                <th className="pb-3 pl-2">Athlete</th>
-                <th className="pb-3">Goal Focus</th>
-                <th className="pb-3">Current Plan</th>
-                <th className="pb-3">Adherence</th>
-                <th className="pb-3">Last Active</th>
-                <th className="pb-3 text-right pr-2">Action</th>
+                <th className="pb-3 pl-2 pr-4 whitespace-nowrap">Athlete</th>
+                <th className="pb-3 px-4 whitespace-nowrap">Goal Focus</th>
+                <th className="pb-3 px-4 whitespace-nowrap">Current Plan</th>
+                <th className="pb-3 px-4 whitespace-nowrap">Adherence</th>
+                <th className="pb-3 px-4 whitespace-nowrap">Last Active</th>
+                <th className="pb-3 pl-4 pr-2 text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
               {filteredClients.map((client) => (
                 <tr key={client.id} className="hover:bg-white/5 transition-colors group">
-                  <td className="py-3.5 pl-2">
+                  <td className="py-3.5 pl-2 pr-4 whitespace-nowrap">
                     <div className="flex items-center gap-3">
                       <img
                         src={client.avatarUrl}
                         alt={client.name}
-                        className="w-8 h-8 rounded-xl object-cover ring-1 ring-white/10"
+                        className="w-8 h-8 rounded-xl object-cover ring-1 ring-white/10 shrink-0"
                       />
-                      <div>
+                      <div className="min-w-0">
                         <span className="font-bold text-white group-hover:text-[#f97316] transition-colors block">
                           {client.name}
                         </span>
@@ -404,14 +404,14 @@ export const TrainerDashboardPage: React.FC<TrainerDashboardPageProps> = ({
                       </div>
                     </div>
                   </td>
-                  <td className="py-3.5 text-zinc-300 font-medium">
+                  <td className="py-3.5 px-4 text-zinc-300 font-medium whitespace-nowrap">
                     {client.goal}
                   </td>
-                  <td className="py-3.5">
-                    <span className="text-white font-semibold block truncate max-w-xs">
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <span className="text-white font-semibold block truncate max-w-[180px]">
                       {client.currentPlanName || 'No plan assigned'}
                     </span>
-                    <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                    <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
                       client.planStatus === 'Active'
                         ? 'bg-emerald-500/15 text-emerald-400'
                         : 'bg-amber-500/15 text-amber-400'
@@ -419,9 +419,9 @@ export const TrainerDashboardPage: React.FC<TrainerDashboardPageProps> = ({
                       {client.planStatus}
                     </span>
                   </td>
-                  <td className="py-3.5">
+                  <td className="py-3.5 px-4 whitespace-nowrap">
                     <div className="flex items-center gap-2">
-                      <div className="w-16 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                      <div className="w-16 h-1.5 rounded-full bg-white/10 overflow-hidden shrink-0">
                         <div
                           className="h-full bg-gradient-to-r from-amber-500 to-[#f97316]"
                           style={{ width: `${client.attendanceAdherence}%` }}
@@ -430,13 +430,13 @@ export const TrainerDashboardPage: React.FC<TrainerDashboardPageProps> = ({
                       <span className="font-bold text-white text-[11px]">{client.attendanceAdherence}%</span>
                     </div>
                   </td>
-                  <td className="py-3.5 text-zinc-400 text-[11px]">
+                  <td className="py-3.5 px-4 text-zinc-400 text-[11px] whitespace-nowrap">
                     {client.lastSessionDate}
                   </td>
-                  <td className="py-3.5 text-right pr-2">
+                  <td className="py-3.5 pl-4 pr-2 text-right whitespace-nowrap">
                     <button
                       onClick={() => onNavigateTab('clients', client.id)}
-                      className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-[#f97316] hover:text-black font-bold text-white text-xs transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-[#f97316] hover:text-black font-bold text-white text-xs transition-colors cursor-pointer whitespace-nowrap"
                     >
                       View Profile
                     </button>

@@ -482,18 +482,18 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
       {/* =========================================================================
           TOP STICKY WORKSPACE HEADER
          ========================================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-3xl bg-[#121217] border border-white/10 shadow-2xl sticky top-4 z-40">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 rounded-3xl bg-[#121217] border border-white/10 shadow-2xl lg:sticky lg:top-4 z-20">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onBack}
-            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer"
+            className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Plans</span>
           </button>
-          <div className="hidden sm:block w-[1px] h-6 bg-white/10" />
-          <div>
-            <span className="text-[10px] font-black uppercase text-[#f97316] tracking-wider block">
+          <div className="hidden sm:block w-[1px] h-6 bg-white/10 shrink-0" />
+          <div className="min-w-0">
+            <span className="text-[10px] font-black uppercase text-[#f97316] tracking-wider block truncate">
               Professional Prescription Workspace
             </span>
             <h1 className="text-xl font-black text-white font-teko uppercase truncate max-w-md">
@@ -502,7 +502,7 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end">
           <button
             type="button"
             onClick={handleOpenPreview}
@@ -534,7 +534,7 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
           SECTION 1: PLAN INFORMATION & METADATA
          ========================================================================= */}
       <div className="p-6 sm:p-8 rounded-3xl bg-[#121217] border border-white/10 shadow-2xl space-y-6">
-        <div className="flex items-center justify-between pb-3 border-b border-white/5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/5">
           <div className="flex items-center gap-2">
             <span className="w-7 h-7 rounded-xl bg-[#f97316]/10 text-[#f97316] flex items-center justify-center font-black text-xs">
               1
@@ -1006,7 +1006,7 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
               </div>
             ) : (
               <div className="space-y-4 pt-3 border-t border-white/5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h4 className="text-xs font-black uppercase text-white tracking-wider">
                       Prescribed Exercises ({currentActiveDay.exercises.length})
@@ -1105,7 +1105,7 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
 
                         {/* Individual Sets Table */}
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <span className="text-[10px] font-bold uppercase text-zinc-400">
                               Set-By-Set Target Prescription
                             </span>
@@ -1258,7 +1258,7 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
           SECTION 3: PROGRAM PROGRESSION PHASES (OPTIONAL)
          ========================================================================= */}
       <div className="p-6 sm:p-8 rounded-3xl bg-[#121217] border border-white/10 shadow-2xl space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-white/5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/5">
           <div className="flex items-center gap-2">
             <span className="w-7 h-7 rounded-xl bg-[#f97316]/10 text-[#f97316] flex items-center justify-center font-black text-xs">
               3
@@ -1325,16 +1325,16 @@ export const WorkoutPlanEditor: React.FC<WorkoutPlanEditorProps> = ({
       </div>
 
       {/* Bottom Actions Bar */}
-      <div className="flex items-center justify-between p-4 rounded-3xl bg-[#121217] border border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-3xl bg-[#121217] border border-white/10">
         <button
           type="button"
           onClick={onBack}
-          className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 font-bold text-xs uppercase cursor-pointer"
+          className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 font-bold text-xs uppercase cursor-pointer w-full sm:w-auto"
         >
-          Cancel & Discard
+          Cancel &amp; Discard
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto sm:justify-end">
           <button
             type="button"
             onClick={handleOpenPreview}

@@ -82,7 +82,7 @@ export const SchedulePage: React.FC = () => {
         </div>
 
         {/* Athletic 3-Tab Switcher */}
-        <div className="flex p-1 bg-zinc-950/80 rounded-2xl border border-white/10 shrink-0">
+        <div className="flex p-1 bg-zinc-950/80 rounded-2xl border border-white/10 w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar shrink-0">
           {[
             { id: 'upcoming' as const, label: 'Upcoming Sessions' },
             { id: 'explore' as const, label: 'Explore Classes' },
@@ -93,7 +93,7 @@ export const SchedulePage: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`py-2 px-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                className={`py-2 px-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive
                     ? 'bg-[#f97316] text-black shadow-md shadow-[#f97316]/20'
                     : 'text-zinc-400 hover:text-white'
@@ -189,11 +189,10 @@ export const SchedulePage: React.FC = () => {
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
                         <span className="text-sm font-bold text-white">{booking.sessionTitle}</span>
-                        <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
-                          booking.status === 'Confirmed'
-                            ? 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
-                            : 'text-zinc-500 bg-zinc-800'
-                        }`}>
+                        <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${booking.status === 'Confirmed'
+                          ? 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
+                          : 'text-zinc-500 bg-zinc-800'
+                          }`}>
                           {booking.status}
                         </span>
                       </div>
@@ -241,11 +240,10 @@ export const SchedulePage: React.FC = () => {
                 key={filter}
                 type="button"
                 onClick={() => setClassFilter(filter)}
-                className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  classFilter === filter
-                    ? 'bg-[#f97316] text-black font-extrabold'
-                    : 'bg-white/5 text-zinc-400 hover:text-white'
-                }`}
+                className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${classFilter === filter
+                  ? 'bg-[#f97316] text-black font-extrabold'
+                  : 'bg-white/5 text-zinc-400 hover:text-white'
+                  }`}
               >
                 {filter}
               </button>

@@ -117,8 +117,8 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
         ? plans.assigned
         : activeAssignedPlans
       : activeTab === 'templates'
-      ? plans.templates
-      : plans.drafts;
+        ? plans.templates
+        : plans.drafts;
 
   const filteredPlans = currentList.filter((p) => {
     const query = searchQuery.toLowerCase();
@@ -381,10 +381,10 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
       {/* 3. MAIN NAVIGATION TABS & SEARCH */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 p-1 bg-[#121217] border border-white/10 rounded-2xl w-fit">
+        <div className="flex items-center gap-1.5 sm:gap-2 p-1 bg-[#121217] border border-white/10 rounded-2xl w-full sm:w-fit max-w-full overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab('assigned')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'assigned'
                 ? 'bg-[#f97316] text-white shadow-md shadow-[#f97316]/20'
                 : 'text-zinc-400 hover:text-white'
@@ -394,7 +394,7 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
           </button>
           <button
             onClick={() => setActiveTab('templates')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'templates'
                 ? 'bg-[#f97316] text-white shadow-md shadow-[#f97316]/20'
                 : 'text-zinc-400 hover:text-white'
@@ -404,7 +404,7 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
           </button>
           <button
             onClick={() => setActiveTab('drafts')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'drafts'
                 ? 'bg-[#f97316] text-white shadow-md shadow-[#f97316]/20'
                 : 'text-zinc-400 hover:text-white'
@@ -415,16 +415,15 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
         </div>
 
         {/* Search Bar + Archived Toggle */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full md:w-auto">
           {activeTab === 'assigned' && archivedAssignedPlans.length > 0 && (
             <button
               type="button"
               onClick={() => setShowArchivedAssigned((prev) => !prev)}
-              className={`px-3 py-2.5 rounded-xl border text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                showArchivedAssigned
-                  ? 'bg-white/15 border-white/25 text-white'
-                  : 'bg-[#121217] border-white/10 text-zinc-400 hover:text-white'
-              }`}
+              className={`px-3 py-2.5 rounded-xl border text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${showArchivedAssigned
+                ? 'bg-white/15 border-white/25 text-white'
+                : 'bg-[#121217] border-white/10 text-zinc-400 hover:text-white'
+                }`}
             >
               {showArchivedAssigned
                 ? `Hide Archived (${archivedAssignedPlans.length})`
@@ -456,10 +455,10 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
                 {searchQuery
                   ? 'No results match your search query.'
                   : activeTab === 'assigned'
-                  ? 'No athlete assigned programs yet.'
-                  : activeTab === 'templates'
-                  ? 'No reusable templates yet. Build one from scratch.'
-                  : 'No draft plans currently in progress.'}
+                    ? 'No athlete assigned programs yet.'
+                    : activeTab === 'templates'
+                      ? 'No reusable templates yet. Build one from scratch.'
+                      : 'No draft plans currently in progress.'}
               </p>
               <button
                 onClick={handleOpenCreateNew}
@@ -482,26 +481,24 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
                 <div
                   key={plan.id}
                   onClick={() => setSelectedPlan(plan)}
-                  className={`bg-[#121217] border rounded-2xl p-5 cursor-pointer transition-all space-y-4 hover:border-white/20 ${
-                    isSelected
-                      ? 'border-[#f97316] ring-1 ring-[#f97316]/50 bg-[#16161c]'
-                      : 'border-white/10'
-                  }`}
+                  className={`bg-[#121217] border rounded-2xl p-5 cursor-pointer transition-all space-y-4 hover:border-white/20 ${isSelected
+                    ? 'border-[#f97316] ring-1 ring-[#f97316]/50 bg-[#16161c]'
+                    : 'border-white/10'
+                    }`}
                 >
                   {/* Card Header */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
-                          className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
-                            plan.status === 'Active'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : plan.status === 'Draft'
+                          className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${plan.status === 'Active'
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                            : plan.status === 'Draft'
                               ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                               : plan.status === 'Archived'
-                              ? 'bg-zinc-800 text-zinc-400 border border-zinc-700'
-                              : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
-                          }`}
+                                ? 'bg-zinc-800 text-zinc-400 border border-zinc-700'
+                                : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+                            }`}
                         >
                           {plan.status || 'Active'}
                         </span>
@@ -623,20 +620,19 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
         {/* Right Column: Selected Plan Detail Hierarchy */}
         <div className="lg:col-span-7">
           {selectedPlan ? (
-            <div className="bg-[#121217] border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl sticky top-6">
+            <div className="bg-[#121217] border border-white/10 rounded-3xl p-5 sm:p-8 space-y-6 shadow-xl lg:sticky lg:top-6">
               {/* Top Detail Header */}
               <div className="space-y-4 border-b border-white/10 pb-6">
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span
-                        className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${
-                          selectedPlan.status === 'Active'
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                            : selectedPlan.status === 'Draft'
+                        className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded ${selectedPlan.status === 'Active'
+                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                          : selectedPlan.status === 'Draft'
                             ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                             : 'bg-zinc-800 text-zinc-400 border border-zinc-700'
-                        }`}
+                          }`}
                       >
                         {selectedPlan.status || 'Active'}
                       </span>
@@ -655,7 +651,7 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
                   </div>
 
                   {/* Primary Actions */}
-                  <div className="flex items-center gap-2 flex-wrap justify-end">
+                  <div className="flex items-center gap-2 flex-wrap sm:justify-end">
                     <button
                       onClick={() => handleOpenAssignModal(selectedPlan)}
                       className="px-4 py-2 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-md shadow-[#f97316]/20 cursor-pointer"
@@ -731,51 +727,46 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
               <div className="flex items-center gap-1 border-b border-white/10 pb-2 overflow-x-auto text-xs font-bold uppercase tracking-wider">
                 <button
                   onClick={() => setSelectedPlanDetailTab('split')}
-                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                    selectedPlanDetailTab === 'split'
-                      ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
-                      : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
+                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${selectedPlanDetailTab === 'split'
+                    ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
+                    : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
                 >
                   Weekly Split
                 </button>
                 <button
                   onClick={() => setSelectedPlanDetailTab('prescriptions')}
-                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                    selectedPlanDetailTab === 'prescriptions'
-                      ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
-                      : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
+                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${selectedPlanDetailTab === 'prescriptions'
+                    ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
+                    : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
                 >
                   Exercise Prescriptions
                 </button>
                 <button
                   onClick={() => setSelectedPlanDetailTab('overview')}
-                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                    selectedPlanDetailTab === 'overview'
-                      ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
-                      : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
+                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${selectedPlanDetailTab === 'overview'
+                    ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
+                    : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
                 >
                   Overview & Goals
                 </button>
                 <button
                   onClick={() => setSelectedPlanDetailTab('clients')}
-                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                    selectedPlanDetailTab === 'clients'
-                      ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
-                      : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
+                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${selectedPlanDetailTab === 'clients'
+                    ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
+                    : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
                 >
                   Assigned Athletes
                 </button>
                 <button
                   onClick={() => setSelectedPlanDetailTab('history')}
-                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${
-                    selectedPlanDetailTab === 'history'
-                      ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
-                      : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
+                  className={`px-3 py-2 rounded-xl transition-all whitespace-nowrap cursor-pointer ${selectedPlanDetailTab === 'history'
+                    ? 'bg-white/10 text-white border-b-2 border-[#f97316]'
+                    : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
                 >
                   Progress & Performance
                 </button>
@@ -818,24 +809,22 @@ export const TrainerWorkoutPlansPage: React.FC<TrainerWorkoutPlansPageProps> = (
                         return (
                           <div
                             key={day.dayNumber}
-                            className={`p-4 rounded-2xl border transition-all ${
-                              isCompleted
-                                ? 'bg-emerald-500/10 border-emerald-500/35'
-                                : isUpNext
+                            className={`p-4 rounded-2xl border transition-all ${isCompleted
+                              ? 'bg-emerald-500/10 border-emerald-500/35'
+                              : isUpNext
                                 ? 'bg-[#f97316]/10 border-[#f97316]/35'
                                 : day.isRestDay
-                                ? 'bg-black/30 border-white/5 opacity-80'
-                                : 'bg-black/50 border-white/10 hover:border-white/20'
-                            }`}
+                                  ? 'bg-black/30 border-white/5 opacity-80'
+                                  : 'bg-black/50 border-white/10 hover:border-white/20'
+                              }`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-3">
                                 <span
-                                  className={`w-8 h-8 rounded-xl border flex items-center justify-center font-teko font-black text-sm ${
-                                    isCompleted
-                                      ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400'
-                                      : 'bg-white/5 border-white/10 text-[#f97316]'
-                                  }`}
+                                  className={`w-8 h-8 rounded-xl border flex items-center justify-center font-teko font-black text-sm ${isCompleted
+                                    ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-400'
+                                    : 'bg-white/5 border-white/10 text-[#f97316]'
+                                    }`}
                                 >
                                   {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : `D${day.dayNumber}`}
                                 </span>

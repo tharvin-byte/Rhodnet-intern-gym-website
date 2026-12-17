@@ -71,6 +71,10 @@ class ChatbotService {
     };
   }
 
+  async fetchStatusFromApi(): Promise<{ geminiConfigured: boolean; model: string }> {
+    return apiClient.get<{ geminiConfigured: boolean; model: string }>('/api/client/chat/status');
+  }
+
   async fetchThreadsFromApi(userId: string): Promise<ChatThread[]> {
     const res = await apiClient.get<{ threads: ChatThread[] }>('/api/client/chat/threads');
     if (Array.isArray(res.threads) && res.threads.length > 0) {
@@ -91,12 +95,14 @@ class ChatbotService {
   private async consumeSseStream(
     url: string,
     body: unknown | undefined,
-    onToken: (token: string) => void
+    onToken: (token: string) => void,
+    signal?: AbortSignal
   ): Promise<{ id: string; content: string; timestamp: string; actions?: ChatActionLink[]; threadTitle?: string }> {
     const token = getAuthToken();
     const res = await fetch(url, {
       method: 'POST',
       credentials: 'include',
+      signal,
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -156,15 +162,20 @@ class ChatbotService {
     threadId: string,
     content: string,
     currentUser: AuthUser,
-    onToken: (token: string) => void
+    onToken: (token: string) => void,
+    signal?: AbortSignal
   ): Promise<{ id: string; content: string; timestamp: string; actions?: ChatActionLink[]; threadTitle?: string }> {
     try {
       return await this.consumeSseStream(
         `/api/client/chat/threads/${threadId}/messages`,
         { content },
-        onToken
+        onToken,
+        signal
       );
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
       const fallback = await this.generateLocalFallback(content, currentUser);
       onToken(fallback.content);
       return {
@@ -180,15 +191,20 @@ class ChatbotService {
     threadId: string,
     lastUserContent: string,
     currentUser: AuthUser,
-    onToken: (token: string) => void
+    onToken: (token: string) => void,
+    signal?: AbortSignal
   ): Promise<{ id: string; content: string; timestamp: string; actions?: ChatActionLink[] }> {
     try {
       return await this.consumeSseStream(
         `/api/client/chat/threads/${threadId}/regenerate`,
         undefined,
-        onToken
+        onToken,
+        signal
       );
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
       const fallback = await this.generateLocalFallback(lastUserContent, currentUser);
       onToken(fallback.content);
       return {

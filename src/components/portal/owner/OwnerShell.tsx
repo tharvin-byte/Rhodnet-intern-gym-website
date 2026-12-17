@@ -141,15 +141,15 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
     path: string;
     badge?: string;
   }> = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/portal/owner/dashboard' },
-    { id: 'members', label: 'Members & Memberships', icon: Users, path: '/portal/owner/members' },
-    { id: 'staff', label: 'Staff & Trainers', icon: Shield, path: '/portal/owner/staff' },
-    { id: 'schedule', label: 'Schedule & Operations', icon: Calendar, path: '/portal/owner/schedule' },
-    { id: 'finance', label: 'Finance & Payments', icon: CreditCard, path: '/portal/owner/finance' },
-    { id: 'leads', label: 'Leads & Growth', icon: TrendingUp, path: '/portal/owner/leads' },
-    { id: 'maintenance', label: 'Maintenance & Facilities', icon: Wrench, path: '/portal/owner/maintenance' },
-    { id: 'reports', label: 'Reports & Analytics', icon: BarChart3, path: '/portal/owner/reports' },
-  ];
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/portal/owner/dashboard' },
+      { id: 'members', label: 'Members & Memberships', icon: Users, path: '/portal/owner/members' },
+      { id: 'staff', label: 'Staff & Trainers', icon: Shield, path: '/portal/owner/staff' },
+      { id: 'schedule', label: 'Schedule & Operations', icon: Calendar, path: '/portal/owner/schedule' },
+      { id: 'finance', label: 'Finance & Payments', icon: CreditCard, path: '/portal/owner/finance' },
+      { id: 'leads', label: 'Leads & Growth', icon: TrendingUp, path: '/portal/owner/leads' },
+      { id: 'maintenance', label: 'Maintenance & Facilities', icon: Wrench, path: '/portal/owner/maintenance' },
+      { id: 'reports', label: 'Reports & Analytics', icon: BarChart3, path: '/portal/owner/reports' },
+    ];
 
   const getBreadcrumbLabel = () => {
     switch (activeTab) {
@@ -179,11 +179,11 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
     .toUpperCase() || 'ER';
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-[#f4f4f5] flex flex-col font-sans selection:bg-[#f97316] selection:text-black">
+    <div className="min-h-screen bg-[#09090b] text-[#f4f4f5] flex flex-col font-sans selection:bg-[#f97316] selection:text-black overflow-x-clip">
       {/* Background glow */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-10 left-1/3 w-[650px] h-[350px] bg-amber-500/5 rounded-full blur-[140px]" />
-        <div className="absolute bottom-10 right-10 w-96 h-96 bg-[#f97316]/5 rounded-full blur-[120px]" />
+        <div className="absolute top-10 left-1/3 w-[min(650px,90vw)] h-[350px] bg-amber-500/5 rounded-full blur-[140px]" />
+        <div className="absolute bottom-10 right-10 w-[min(24rem,80vw)] h-96 bg-[#f97316]/5 rounded-full blur-[120px]" />
       </div>
 
       <div className="flex-1 flex w-full relative z-10">
@@ -218,11 +218,10 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                 <button
                   key={item.id}
                   onClick={() => onNavigateTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer ${
-                    isActive
-                      ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-md shadow-amber-500/10'
-                      : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
-                  }`}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer ${isActive
+                    ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-md shadow-amber-500/10'
+                    : 'text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent'
+                    }`}
                 >
                   <div className="flex items-center gap-3">
                     <Icon className={`w-4 h-4 ${isActive ? 'text-amber-400' : 'text-zinc-500'}`} />
@@ -277,42 +276,47 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
         {/* MAIN WORKSPACE BODY */}
         <div className="flex-1 flex flex-col min-w-0">
           {/* TOP HEADER BAR */}
-          <header className="h-16 border-b border-white/10 bg-[#09090b]/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
+          <header className="min-h-16 border-b border-white/10 bg-[#09090b]/90 backdrop-blur-md px-3 sm:px-6 py-2 flex items-center justify-between gap-2 sticky top-0 z-30">
             {/* Left: Mobile Drawer Trigger + Breadcrumb */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white border border-white/10 cursor-pointer"
+                aria-label="Open owner menu"
+                className="lg:hidden p-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white border border-white/10 cursor-pointer shrink-0"
               >
-                <Menu className="w-5 h-5" />
+                <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
 
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-zinc-500 font-medium">Owner Workspace</span>
-                <span className="text-zinc-600">/</span>
-                <span className="text-amber-400 font-bold uppercase tracking-wider font-teko text-lg">
+              <div className="flex items-center gap-2 text-xs min-w-0">
+                <span className="hidden sm:inline text-zinc-500 font-medium whitespace-nowrap">Owner Workspace</span>
+                <span className="hidden sm:inline text-zinc-600">/</span>
+                <span className="text-amber-400 font-bold uppercase tracking-wider font-teko text-base sm:text-lg truncate">
                   {getBreadcrumbLabel()}
                 </span>
               </div>
             </div>
 
             {/* Right: Multi-Branch Selector, Notifications, Profile */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               {/* Multi-Branch Selector Dropdown */}
               <div className="relative" ref={branchRef}>
                 <button
-                  onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer"
+                  onClick={() => {
+                    setIsNotifOpen(false);
+                    setIsProfileMenuOpen(false);
+                    setIsBranchDropdownOpen(!isBranchDropdownOpen);
+                  }}
+                  className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] sm:text-xs font-semibold text-zinc-200 transition-colors cursor-pointer"
                   aria-label="Filter gym branch"
                 >
-                  <Building2 className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden sm:inline text-zinc-400 font-normal">Branch:</span>
-                  <span className="font-bold text-white max-w-[140px] truncate">{currentBranchLabel}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+                  <Building2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="hidden md:inline text-zinc-400 font-normal">Branch:</span>
+                  <span className="font-bold text-white max-w-[82px] sm:max-w-[140px] truncate">{currentBranchLabel}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                 </button>
 
                 {isBranchDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-64 bg-[#121217] border border-white/10 rounded-2xl shadow-2xl py-2 z-50 animate-fadeIn">
+                  <div className="fixed inset-x-3 top-[4.25rem] w-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-64 bg-[#121217] border border-white/10 rounded-2xl shadow-2xl py-2 z-50 animate-fadeIn">
                     <div className="px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-500 border-b border-white/5 mb-1">
                       Multi-Branch Governance
                     </div>
@@ -321,11 +325,10 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                         onSelectBranch('all');
                         setIsBranchDropdownOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-left cursor-pointer transition-colors ${
-                        selectedBranchId === 'all'
-                          ? 'bg-amber-500/15 text-amber-400 font-bold'
-                          : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                      }`}
+                      className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-left cursor-pointer transition-colors ${selectedBranchId === 'all'
+                        ? 'bg-amber-500/15 text-amber-400 font-bold'
+                        : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                        }`}
                     >
                       <div className="flex items-center gap-2">
                         <Building2 className="w-3.5 h-3.5 text-amber-400" />
@@ -341,11 +344,10 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                           onSelectBranch(b.id);
                           setIsBranchDropdownOpen(false);
                         }}
-                        className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-left cursor-pointer transition-colors ${
-                          selectedBranchId === b.id
-                            ? 'bg-amber-500/15 text-amber-400 font-bold'
-                            : 'text-zinc-300 hover:bg-white/5 hover:text-white'
-                        }`}
+                        className={`w-full flex items-center justify-between px-3.5 py-2 text-xs text-left cursor-pointer transition-colors ${selectedBranchId === b.id
+                          ? 'bg-amber-500/15 text-amber-400 font-bold'
+                          : 'text-zinc-300 hover:bg-white/5 hover:text-white'
+                          }`}
                       >
                         <div className="truncate">
                           <div className="font-medium text-white">{b.name}</div>
@@ -374,7 +376,7 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                 </button>
 
                 {isNotifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#121217] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 animate-fadeIn">
+                  <div className="fixed inset-x-3 top-[4.25rem] w-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 bg-[#121217] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 animate-fadeIn">
                     <div className="p-3.5 border-b border-white/10 flex items-center justify-between bg-zinc-950/80">
                       <div className="flex items-center gap-2">
                         <Bell className="w-4 h-4 text-amber-400" />
@@ -403,9 +405,8 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                               key={n.id}
                               type="button"
                               onClick={() => handleNotificationClick(n)}
-                              className={`w-full text-left p-3.5 text-xs transition-colors cursor-pointer block hover:bg-white/[0.04] ${
-                                n.read ? 'bg-transparent text-zinc-400' : 'bg-amber-500/5 text-zinc-200'
-                              }`}
+                              className={`w-full text-left p-3.5 text-xs transition-colors cursor-pointer block hover:bg-white/[0.04] ${n.read ? 'bg-transparent text-zinc-400' : 'bg-amber-500/5 text-zinc-200'
+                                }`}
                             >
                               <div className="flex items-start justify-between mb-1 gap-2">
                                 <span className="font-bold text-white leading-tight">{n.title}</span>
@@ -432,21 +433,34 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
               {/* Owner Profile Dropdown */}
               <div className="relative" ref={profileRef}>
                 <button
-                  onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                  className="flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
+                  onClick={() => {
+                    setIsBranchDropdownOpen(false);
+                    setIsNotifOpen(false);
+                    setIsProfileMenuOpen(!isProfileMenuOpen);
+                  }}
+                  aria-label="Owner profile menu"
+                  className="flex items-center gap-1.5 sm:gap-2 p-1 sm:pl-2 sm:pr-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
                 >
-                  <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-[#f97316] text-black font-black flex items-center justify-center text-xs shadow-sm">
-                    {ownerInitials}
-                  </div>
+                  {currentUser.avatarUrl ? (
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt={currentUser.name}
+                      className="w-7 h-7 rounded-lg object-cover ring-1 ring-amber-400/50 shadow-sm"
+                    />
+                  ) : (
+                    <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-[#f97316] text-black font-black flex items-center justify-center text-xs shadow-sm">
+                      {ownerInitials}
+                    </div>
+                  )}
                   <span className="hidden md:inline text-xs font-bold text-white">{currentUser.name}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+                  <ChevronDown className="hidden sm:block w-3.5 h-3.5 text-zinc-400" />
                 </button>
 
                 {isProfileMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-[#121217] border border-white/10 rounded-2xl shadow-2xl py-2 z-50 animate-fadeIn">
+                  <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-1.5rem)] bg-[#121217] border border-white/10 rounded-2xl shadow-2xl py-2 z-50 animate-fadeIn">
                     <div className="px-4 py-2 border-b border-white/10">
-                      <div className="text-xs font-bold text-white">{currentUser.name}</div>
-                      <div className="text-[11px] text-zinc-400">{currentUser.email}</div>
+                      <div className="text-xs font-bold text-white truncate">{currentUser.name}</div>
+                      <div className="text-[11px] text-zinc-400 truncate">{currentUser.email}</div>
                       <div className="text-[10px] font-black uppercase tracking-wider text-amber-400 mt-0.5">
                         Role: {currentUser.role}
                       </div>
@@ -512,10 +526,10 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="absolute top-0 bottom-0 left-0 w-72 bg-[#0c0c10] border-r border-white/10 flex flex-col justify-between p-5"
+              className="absolute top-0 bottom-0 left-0 w-72 max-w-[85vw] bg-[#0c0c10] border-r border-white/10 flex flex-col justify-between p-5"
             >
-              <div>
-                <div className="flex items-center justify-between pb-5 border-b border-white/10">
+              <div className="flex flex-col min-h-0 flex-1">
+                <div className="flex items-center justify-between pb-5 border-b border-white/10 shrink-0">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-[#f97316] flex items-center justify-center text-black font-black text-base">
                       FC
@@ -537,7 +551,7 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                   </button>
                 </div>
 
-                <nav className="mt-5 space-y-1">
+                <nav className="mt-5 space-y-1 flex-1 overflow-y-auto pr-0.5">
                   {primaryNavItems.map((item) => {
                     const Icon = item.icon;
                     const isActive = activeTab === item.id;
@@ -548,11 +562,10 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                           onNavigateTab(item.id);
                           setIsMobileMenuOpen(false);
                         }}
-                        className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold cursor-pointer ${
-                          isActive
-                            ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                            : 'text-zinc-400 hover:text-white hover:bg-white/5'
-                        }`}
+                        className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold cursor-pointer ${isActive
+                          ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                          : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                          }`}
                       >
                         <div className="flex items-center gap-3">
                           <Icon className={`w-4 h-4 ${isActive ? 'text-amber-400' : 'text-zinc-500'}`} />
@@ -606,34 +619,34 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
               className="relative w-full max-w-3xl bg-[#121217] border border-white/10 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
             >
               {/* Modal Header */}
-              <div className="p-6 border-b border-white/10 flex items-center justify-between bg-zinc-950/80">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+              <div className="p-4 sm:p-6 border-b border-white/10 flex items-center justify-between gap-3 bg-zinc-950/80">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
                     <Sliders className="w-5 h-5" />
                   </div>
-                  <div>
-                    <h2 className="text-xl font-black uppercase tracking-tight text-white font-teko">
-                      Gym Governance & Facility Settings
+                  <div className="min-w-0">
+                    <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white font-teko truncate">
+                      Gym Governance &amp; Facility Settings
                     </h2>
-                    <p className="text-xs text-zinc-400">
-                      Multi-branch operating parameters, access controls & franchise configuration
+                    <p className="text-xs text-zinc-400 line-clamp-2">
+                      Multi-branch operating parameters, access controls &amp; franchise configuration
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setIsSettingsModalOpen(false)}
                   aria-label="Close settings"
-                  className="p-2 rounded-xl text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 cursor-pointer"
+                  className="p-2 rounded-xl text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {/* Internal Settings Tabs */}
-              <div className="px-6 border-b border-white/10 flex gap-4 overflow-x-auto bg-zinc-900/40">
+              <div className="px-4 sm:px-6 border-b border-white/10 flex gap-4 overflow-x-auto bg-zinc-900/40 shrink-0">
                 <button
                   onClick={() => setSettingsActiveTab('profile')}
-                  className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
+                  className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     settingsActiveTab === 'profile'
                       ? 'border-amber-500 text-amber-400'
                       : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -643,7 +656,7 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                 </button>
                 <button
                   onClick={() => setSettingsActiveTab('branches')}
-                  className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
+                  className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     settingsActiveTab === 'branches'
                       ? 'border-amber-500 text-amber-400'
                       : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -653,23 +666,23 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
                 </button>
                 <button
                   onClick={() => setSettingsActiveTab('hours')}
-                  className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
+                  className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     settingsActiveTab === 'hours'
                       ? 'border-amber-500 text-amber-400'
                       : 'border-transparent text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  Operating Hours & Access
+                  Operating Hours &amp; Access
                 </button>
                 <button
                   onClick={() => setSettingsActiveTab('roles')}
-                  className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
+                  className={`py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     settingsActiveTab === 'roles'
                       ? 'border-amber-500 text-amber-400'
                       : 'border-transparent text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
-                  Roles & Permissions
+                  Roles &amp; Permissions
                 </button>
               </div>
 
@@ -776,8 +789,8 @@ export const OwnerShell: React.FC<OwnerShellProps> = ({
 
                 {settingsActiveTab === 'roles' && (
                   <div className="space-y-3">
-                    <div className="border border-white/10 rounded-2xl overflow-hidden">
-                      <table className="w-full text-left">
+                    <div className="border border-white/10 rounded-2xl overflow-x-auto">
+                      <table className="w-full min-w-[520px] text-left">
                         <thead className="bg-zinc-950 text-zinc-400 text-[10px] uppercase font-bold border-b border-white/10">
                           <tr>
                             <th className="p-3">Role</th>

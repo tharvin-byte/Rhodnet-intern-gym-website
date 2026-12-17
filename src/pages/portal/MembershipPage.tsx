@@ -634,7 +634,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                   Access Privileges &amp; Facility Scope
                 </span>
                 <p className="text-xs text-zinc-400 leading-relaxed">{membership.accessRestrictions}</p>
-                <div className="mt-3 flex items-center gap-3 text-[11px] text-zinc-500 font-mono">
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500 font-mono">
                   <span>• Keycard &amp; QR Turnstile Sync</span>
                   <span>• Towel Service Included</span>
                   <span>• Recovery Suite Reservation Cap: 4/mo</span>
@@ -747,15 +747,15 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
               </div>
 
               {/* Monthly / Quarterly / Yearly Toggle */}
-              <div className="flex flex-col items-start lg:items-end gap-2 shrink-0">
+              <div className="flex flex-col items-start lg:items-end gap-2 w-full sm:w-auto shrink-0">
                 <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
                   Billing Cycle
                 </span>
-                <div className="inline-flex p-1 rounded-2xl bg-zinc-950 border border-white/10 shadow-inner">
+                <div className="flex p-1 rounded-2xl bg-zinc-950 border border-white/10 shadow-inner w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar">
                   <button
                     type="button"
                     onClick={() => setSelectedBillingFrequency('monthly')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                    className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 flex-1 sm:flex-none ${
                       selectedBillingFrequency === 'monthly'
                         ? 'bg-[#f97316] text-black font-black shadow-md shadow-[#f97316]/25'
                         : 'text-zinc-400 hover:text-white'
@@ -766,28 +766,28 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedBillingFrequency('quarterly')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-none ${
                       selectedBillingFrequency === 'quarterly'
                         ? 'bg-[#f97316] text-black font-black shadow-md shadow-[#f97316]/25'
                         : 'text-zinc-400 hover:text-white'
                     }`}
                   >
                     <span>Quarterly</span>
-                    <span className="text-[9px] px-1 py-0.2 rounded font-black bg-emerald-500/20 text-emerald-400">
+                    <span className="text-[9px] px-1 py-0.5 rounded font-black bg-emerald-500/20 text-emerald-400">
                       -10%
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setSelectedBillingFrequency('yearly')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 flex-1 sm:flex-none ${
                       selectedBillingFrequency === 'yearly'
                         ? 'bg-[#f97316] text-black font-black shadow-md shadow-[#f97316]/25'
                         : 'text-zinc-400 hover:text-white'
                     }`}
                   >
                     <span>Yearly</span>
-                    <span className="text-[9px] px-1 py-0.2 rounded font-black bg-emerald-500/20 text-emerald-400">
+                    <span className="text-[9px] px-1 py-0.5 rounded font-black bg-emerald-500/20 text-emerald-400">
                       -20%
                     </span>
                   </button>
@@ -800,20 +800,20 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
               <div
                 role="tablist"
                 aria-label="Filter plans by category"
-                className="inline-flex p-1 rounded-2xl bg-zinc-950 border border-white/10 gap-1"
+                className="flex p-1 rounded-2xl bg-zinc-950 border border-white/10 gap-1 w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={planCategoryTab === 'membership'}
                   onClick={() => setPlanCategoryTab('membership')}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                     planCategoryTab === 'membership'
                       ? 'bg-[#f97316] text-black font-black shadow-md shadow-[#f97316]/25'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  <CreditCard className="w-3.5 h-3.5" />
+                  <CreditCard className="w-3.5 h-3.5 shrink-0" />
                   <span>Standard Memberships (3)</span>
                 </button>
                 <button
@@ -821,13 +821,13 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                   role="tab"
                   aria-selected={planCategoryTab === 'specialized'}
                   onClick={() => setPlanCategoryTab('specialized')}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                     planCategoryTab === 'specialized'
                       ? 'bg-[#f97316] text-black font-black shadow-md shadow-[#f97316]/25'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>Specialized Coaching (4)</span>
                 </button>
                 <button
@@ -835,13 +835,13 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
                   role="tab"
                   aria-selected={planCategoryTab === 'all'}
                   onClick={() => setPlanCategoryTab('all')}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                     planCategoryTab === 'all'
                       ? 'bg-[#f97316] text-black font-black shadow-md shadow-[#f97316]/25'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  <Layers className="w-3.5 h-3.5" />
+                  <Layers className="w-3.5 h-3.5 shrink-0" />
                   <span>View All Plans (7)</span>
                 </button>
               </div>
@@ -1351,7 +1351,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
               </div>
 
               <form onSubmit={handlePauseSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300 mb-1">
                       Pause Start Date

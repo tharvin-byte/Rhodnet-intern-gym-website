@@ -30,20 +30,20 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
           <div
             role="tablist"
             aria-label="Comparison category"
-            className="inline-flex p-1.5 rounded-2xl bg-zinc-950 border border-white/10 shadow-inner"
+            className="flex max-w-full overflow-x-auto no-scrollbar p-1.5 rounded-2xl bg-zinc-950 border border-white/10 shadow-inner"
           >
             <button
               type="button"
               role="tab"
               aria-selected={matrixCategory === 'membership'}
               onClick={() => setMatrixCategory('membership')}
-              className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-2 ${
+              className={`px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 matrixCategory === 'membership'
                   ? 'bg-[#f97316] text-black shadow-lg shadow-[#f97316]/25 font-black'
                   : 'text-zinc-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              <CreditCard className="w-4 h-4" />
+              <CreditCard className="w-4 h-4 shrink-0" />
               <span>Standard Memberships (3 Tiers)</span>
             </button>
             <button
@@ -51,13 +51,13 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
               role="tab"
               aria-selected={matrixCategory === 'specialized'}
               onClick={() => setMatrixCategory('specialized')}
-              className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-2 ${
+              className={`px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
                 matrixCategory === 'specialized'
                   ? 'bg-[#f97316] text-black shadow-lg shadow-[#f97316]/25 font-black'
                   : 'text-zinc-400 hover:text-white hover:bg-white/5'
               }`}
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 shrink-0" />
               <span>Specialized Coaching (4 Programs)</span>
             </button>
           </div>
@@ -78,7 +78,7 @@ export const ComparePlansModal: React.FC<ComparePlansModalProps> = ({
                 <thead className="sticky top-0 z-30 bg-[#16161e] border-b border-white/10 text-xs uppercase tracking-wider shadow-md">
                   <tr>
                     {/* Column 1: Feature Header (Sticky Top-Left) */}
-                    <th scope="col" className="p-4 sm:p-5 w-[260px] font-black text-zinc-300 sticky left-0 z-40 bg-[#16161e] border-r border-white/10 shadow-[4px_0_12px_rgba(0,0,0,0.4)]">
+                    <th scope="col" className="p-3 sm:p-5 w-[135px] sm:w-[260px] font-black text-zinc-300 sticky left-0 z-40 bg-[#16161e] border-r border-white/10 shadow-[4px_0_12px_rgba(0,0,0,0.4)]">
                       Feature / Inclusions
                     </th>
 

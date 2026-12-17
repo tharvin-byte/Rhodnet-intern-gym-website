@@ -1,16 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  MessageSquare, 
-  X, 
-  Send, 
-  Bot, 
-  Sparkles, 
-  ArrowRight, 
+import {
+  MessageSquare,
+  X,
+  Send,
+  Bot,
+  Sparkles,
+  ArrowRight,
   RotateCcw
 } from 'lucide-react';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { apiClient } from '../services/apiClient';
+import { ChatMarkdown } from '../utils/chatMarkdown';
 
 export interface ChatMessage {
   id: string;
@@ -41,20 +42,6 @@ const QUICK_PROMPTS = [
   { id: 'trial', label: '🎟️ How to book a free trial?', query: 'Can I book a complimentary 1-on-1 trial visit before committing?' },
   { id: 'pricing', label: '💳 How does pricing work?', query: 'How does your tiered custom intake rate and membership pricing work?' },
 ];
-
-const renderFormattedText = (text: string) => {
-  const parts = text.split(/(\*\*.*?\*\*)/g);
-  return parts.map((part, index) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return (
-        <strong key={index} className="font-extrabold text-white">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return part;
-  });
-};
 
 export const PlanChatbot: React.FC<PlanChatbotProps> = ({
   activeSection,
@@ -343,7 +330,7 @@ Every member receives a dedicated coaching assessment upon joining!`,
   };
 
   return (
-    <div className="fixed bottom-6 left-6 z-50 pointer-events-auto select-none" aria-label="FitClub Plan Chatbot">
+    <div className="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-50 pointer-events-auto select-none" aria-label="FitClub Plan Chatbot">
       {/* =====================================================================
           EXPANDED CHAT WINDOW (Docked on the Bottom Left)
          ===================================================================== */}
@@ -354,7 +341,7 @@ Every member receives a dedicated coaching assessment upon joining!`,
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 15, scale: 0.95 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="fixed bottom-24 left-4 sm:left-6 w-[calc(100vw-2rem)] sm:w-[380px] md:w-[410px] h-[520px] max-h-[80vh] rounded-3xl bg-[#121217] border border-white/15 shadow-2xl shadow-black/90 flex flex-col overflow-hidden z-50 backdrop-blur-xl"
+            className="fixed bottom-20 sm:bottom-24 left-4 sm:left-6 w-[calc(100vw-2rem)] sm:w-[380px] md:w-[410px] h-[520px] max-h-[calc(100dvh-6.5rem)] rounded-3xl bg-[#121217] border border-white/15 shadow-2xl shadow-black/90 flex flex-col overflow-hidden z-50 backdrop-blur-xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="chatbot-header-title"
@@ -405,20 +392,23 @@ Every member receives a dedicated coaching assessment upon joining!`,
             </header>
 
             {/* Chat Messages Body */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3.5 scrollbar-thin scrollbar-thumb-zinc-700">
+            <div className="flex-1 overflow-y-auto p-4 space-y-3.5 scrollbar-thin scrollbar-thumb-zinc-700 select-text">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
                   className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`rounded-2xl text-xs sm:text-sm leading-relaxed ${
-                      msg.sender === 'user'
-                        ? 'bg-[#f97316] text-black font-semibold rounded-tr-none px-4 py-2.5 max-w-[85%] shadow-md'
-                        : 'bg-zinc-900 border border-white/10 text-zinc-200 rounded-tl-none px-4 py-3 max-w-[90%] shadow-md whitespace-pre-line'
-                    }`}
+                    className={`rounded-2xl text-xs sm:text-sm leading-relaxed ${msg.sender === 'user'
+                      ? 'bg-[#f97316] text-black font-semibold rounded-tr-none px-4 py-2.5 max-w-[85%] shadow-md'
+                      : 'bg-zinc-900 border border-white/10 text-zinc-200 rounded-tl-none px-4 py-3 max-w-[90%] shadow-md'
+                      }`}
                   >
-                    {renderFormattedText(msg.text)}
+                    {msg.sender === 'user' ? (
+                      msg.text
+                    ) : (
+                      <ChatMarkdown content={msg.text} compact />
+                    )}
                   </div>
 
                   {/* Bot Interactive Action Buttons */}
@@ -513,7 +503,7 @@ Every member receives a dedicated coaching assessment upon joining!`,
             initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 5, scale: 0.9 }}
-            className="mb-3 p-3 max-w-[260px] rounded-2xl bg-[#14141a] border border-[#f97316]/40 text-white text-xs shadow-xl shadow-black/80 relative flex items-start gap-2.5"
+            className="hidden sm:flex mb-3 p-3 max-w-[260px] rounded-2xl bg-[#14141a] border border-[#f97316]/40 text-white text-xs shadow-xl shadow-black/80 relative items-start gap-2.5"
           >
             <div className="w-7 h-7 rounded-lg bg-[#f97316]/20 text-[#f97316] flex items-center justify-center shrink-0 mt-0.5">
               <Sparkles className="w-3.5 h-3.5" />

@@ -326,8 +326,8 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
       newStatus === 'Completed'
         ? `Assessment marked completed by ${currentUser.name} on ${new Date().toLocaleDateString()}.`
         : newStatus === 'Scheduled'
-        ? `Assessment scheduled by ${currentUser.name} on ${new Date().toLocaleDateString()}.`
-        : `Status updated to ${newStatus} by ${currentUser.name} on ${new Date().toLocaleDateString()}.`;
+          ? `Assessment scheduled by ${currentUser.name} on ${new Date().toLocaleDateString()}.`
+          : `Status updated to ${newStatus} by ${currentUser.name} on ${new Date().toLocaleDateString()}.`;
     portalDataService.updateServiceRequestStatus(reqId, newStatus, note);
     toast.success(
       newStatus === 'Completed'
@@ -446,20 +446,20 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto shrink-0">
           <button
             onClick={() => setIsSendCheckupModalOpen(true)}
-            className="h-10 px-4 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#f97316]/20 hover:scale-[1.02] transition-all font-sans whitespace-nowrap"
+            className="h-10 px-3.5 sm:px-4 rounded-xl bg-[#f97316] hover:bg-[#ea580c] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#f97316]/20 hover:scale-[1.02] transition-all font-sans whitespace-nowrap flex-1 sm:flex-none"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-4 h-4 shrink-0" />
             <span>Send Weekly Checkup Form</span>
           </button>
 
           <button
             onClick={() => setIsModalOpen(true)}
-            className="h-10 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all font-sans whitespace-nowrap"
+            className="h-10 px-3.5 sm:px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all font-sans whitespace-nowrap flex-1 sm:flex-none"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>New Assessment</span>
           </button>
         </div>
@@ -468,10 +468,10 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
       {/* =========================================================================
           2. PRIMARY NAVIGATION TABS (MATCHING CLIENT PORTAL SYNC)
          ========================================================================= */}
-      <div className="flex items-center gap-2 p-1 bg-[#121217] border border-white/10 rounded-2xl w-fit font-sans">
+      <div className="flex items-center gap-1.5 sm:gap-2 p-1 bg-[#121217] border border-white/10 rounded-2xl w-full sm:w-fit max-w-full overflow-x-auto no-scrollbar font-sans">
         <button
           onClick={() => setActiveTab('history')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+          className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'history'
               ? 'bg-[#f97316] text-white shadow-md shadow-[#f97316]/20'
               : 'text-zinc-400 hover:text-white'
@@ -481,7 +481,7 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
         </button>
         <button
           onClick={() => setActiveTab('requests')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
             activeTab === 'requests'
               ? 'bg-[#f97316] text-white shadow-md shadow-[#f97316]/20'
               : 'text-zinc-400 hover:text-white'
@@ -490,9 +490,8 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
           <span>Incoming Health Checkups</span>
           {pendingIncomingCount > 0 && (
             <span
-              className={`h-4 min-w-4 px-1.5 inline-flex items-center justify-center rounded-full text-[10px] font-bold leading-none ${
-                activeTab === 'requests' ? 'bg-white text-black' : 'bg-[#f97316] text-white'
-              }`}
+              className={`h-4 min-w-4 px-1.5 inline-flex items-center justify-center rounded-full text-[10px] font-bold leading-none ${activeTab === 'requests' ? 'bg-white text-black' : 'bg-[#f97316] text-white'
+                }`}
             >
               {pendingIncomingCount}
             </span>
@@ -500,13 +499,13 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
         </button>
         <button
           onClick={() => setActiveTab('protocols')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+          className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 ${
             activeTab === 'protocols'
               ? 'bg-[#f97316] text-white shadow-md shadow-[#f97316]/20'
               : 'text-zinc-400 hover:text-white'
           }`}
         >
-          Assessment Protocols & Forms
+          Assessment Protocols &amp; Forms
         </button>
       </div>
 
@@ -732,7 +731,7 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
          ========================================================================= */}
       {activeTab === 'requests' && (
         <div className="space-y-4 font-sans">
-          <div className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex items-center justify-between">
+          <div className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-black text-white font-teko uppercase tracking-wide">
                 Incoming Client Health Checkups & Assessment Requests
@@ -755,11 +754,10 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
                     key={f.id}
                     type="button"
                     onClick={() => setRequestStatusFilter(f.id)}
-                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                      requestStatusFilter === f.id
-                        ? 'bg-[#f97316] text-black'
-                        : 'text-zinc-400 hover:text-white'
-                    }`}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${requestStatusFilter === f.id
+                      ? 'bg-[#f97316] text-black'
+                      : 'text-zinc-400 hover:text-white'
+                      }`}
                   >
                     {f.label}
                   </button>
@@ -805,13 +803,12 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
                       <div>
                         <div className="flex items-center gap-2">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                              req.status === 'Scheduled'
-                                ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
-                                : req.status === 'Completed'
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${req.status === 'Scheduled'
+                              ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+                              : req.status === 'Completed'
                                 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                                 : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                            }`}
+                              }`}
                           >
                             {req.status}
                           </span>
@@ -941,7 +938,7 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
          ========================================================================= */}
       {activeTab === 'protocols' && (
         <div className="space-y-4 font-sans">
-          <div className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex items-center justify-between">
+          <div className="p-4 rounded-2xl bg-[#121217] border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-black text-white font-teko uppercase tracking-wide">
                 Standard Assessment Protocols & Intake Forms
@@ -1307,8 +1304,8 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
             {/* Metrics Breakdown Table */}
             <div className="space-y-3 font-sans text-xs">
               <h4 className="font-semibold text-white">Recorded Testing Telemetry</h4>
-              <div className="border border-white/10 rounded-2xl overflow-hidden bg-black/40">
-                <table className="w-full text-left">
+              <div className="border border-white/10 rounded-2xl overflow-x-auto bg-black/40">
+                <table className="w-full min-w-[460px] text-left">
                   <thead className="bg-white/5 text-[10px] uppercase font-medium text-zinc-400 border-b border-white/10">
                     <tr>
                       <th className="py-2.5 px-3">Tested Metric</th>
@@ -1330,15 +1327,14 @@ export const TrainerAssessmentsPage: React.FC<TrainerAssessmentsPageProps> = ({
                         <td className="py-2.5 px-3 text-right">
                           {m.change ? (
                             <span
-                              className={`font-semibold ${
-                                m.change.startsWith('+')
-                                  ? 'text-emerald-400'
-                                  : m.change.startsWith('-')
+                              className={`font-semibold ${m.change.startsWith('+')
+                                ? 'text-emerald-400'
+                                : m.change.startsWith('-')
                                   ? 'text-amber-400'
                                   : m.change === 'No change'
-                                  ? 'text-zinc-400'
-                                  : 'text-sky-400'
-                              }`}
+                                    ? 'text-zinc-400'
+                                    : 'text-sky-400'
+                                }`}
                             >
                               {m.change}
                             </span>
